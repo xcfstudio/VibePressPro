@@ -1,0 +1,29 @@
+# VibePress 依赖与构建产物
+pnpm-workspace.yaml
+node_modules/
+dist/
+.nuxt/
+.output/
+build/
+*.log
+pnpm-debug.log*
+
+# 环境变量（敏感）
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# 媒体上传
+uploads/
+**/uploads/
+public/uploads/
+
+# 编辑器/系统
+.vscode/
+.idea/
+.DS_Store
+coverage/
+*.tsbuildinfo

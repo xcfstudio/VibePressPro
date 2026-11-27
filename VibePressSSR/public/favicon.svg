@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="_图层_2" data-name="图层 2" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 476 476">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #fff;
+      }
+
+      .cls-2 {
+        fill: url(#_未命名的渐变_35);
+      }
+
+      .cls-3 {
+        fill: url(#_未命名的渐变_50);
+      }
+
+      .cls-4 {
+        fill: #1e1e1e;
+      }
+    </style>
+    <linearGradient id="_未命名的渐变_50" data-name="未命名的渐变 50" x1="53.57" y1="137.44" x2="170.99" y2="311.53" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset=".51" stop-color="#fdfdfd"/>
+      <stop offset=".7" stop-color="#f6f6f6"/>
+      <stop offset=".77" stop-color="#f1f1f1"/>
+      <stop offset=".81" stop-color="#ebebeb"/>
+      <stop offset=".85" stop-color="#dadada"/>
+      <stop offset=".91" stop-color="#bebebe"/>
+      <stop offset=".97" stop-color="#979797"/>
+      <stop offset="1" stop-color="gray"/>
+    </linearGradient>
+    <linearGradient id="_未命名的渐变_35" data-name="未命名的渐变 35" x1="332.88" y1="157.88" x2="267.77" y2="157.88" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset=".19" stop-color="#fbfbfb"/>
+      <stop offset=".36" stop-color="#efefef"/>
+      <stop offset=".54" stop-color="#dcdcdc"/>
+      <stop offset=".71" stop-color="#c2c2c2"/>
+      <stop offset=".87" stop-color="#9f9f9f"/>
+      <stop offset="1" stop-color="gray"/>
+    </linearGradient>
+  </defs>
+  <g id="_图层_4" data-name="图层 4">
+    <g>
+      <rect class="cls-4" width="476" height="476" rx="115.47" ry="115.47"/>
+      <g>
+        <path class="cls-3" d="M159.38,261.98l-31.45,78.6-57.51-157.34-14.61-39.97c-1.91-5.22,1.96-10.75,7.52-10.75h45.31c3.36,0,6.36,2.1,7.52,5.26l16.62,45.46,26.69,73.02c.68,1.85,.65,3.89-.09,5.72Z"/>
+        <path class="cls-1" d="M258.84,132.52c5.66,0,9.53,5.72,7.42,10.97l-11.85,29.61-4.06,10.14-61.45,153.56h0s-.67,1.67-.67,1.67c-1.22,3.03-4.16,5.02-7.42,5.02h-48.73c-1.86,0-3.52-1.16-4.16-2.91h0s32.59-81.44,32.59-81.44l30.37-75.9,18.29-45.69c1.21-3.04,4.15-5.03,7.42-5.03h42.24Z"/>
+        <path class="cls-2" d="M332.88,132.52l-.8,2.01-19.5,48.71h-36.79c-5.66,0-9.54-5.72-7.43-10.98l13.89-34.71c1.22-3.04,4.16-5.03,7.43-5.03h43.2Z"/>
+        <path class="cls-1" d="M420.69,204.23c0,7.95-1.29,15.59-3.68,22.74-7.29,21.82-24.79,38.97-46.83,45.78-6.7,2.07-13.82,3.19-21.2,3.19h-28.69c-4.42,0-8,3.58-8,8v51.55c0,4.42-3.58,8-8,8h-41.87c-4.42,0-8-3.58-8-8v-49.93c0-21.82,11.93-40.85,29.61-50.93,3.09-1.76,6.35-3.25,9.76-4.43,5.8-2.02,12.02-3.15,18.5-3.22,.24-.01,.48-.01,.72-.01h26.71c11.86,0,21.95-9.22,22.37-21.07,.44-12.44-9.51-22.66-21.85-22.66h-27.66l19.5-48.71,.8-2.01h16.1c32.3,0,59.61,21.36,68.59,50.72,2.03,6.64,3.12,13.69,3.12,20.99Z"/>
+      </g>
+    </g>
+  </g>
+</svg>

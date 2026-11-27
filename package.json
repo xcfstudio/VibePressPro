@@ -1,0 +1,16 @@
+{
+  "name": "vibepress",
+  "private": true,
+  "version": "1.0.0",
+  "description": "VibePress 前后端分离博客/CMS 系统（单仓库三子项目）",
+  "scripts": {
+    "install:all": "pnpm --dir VibePressServer install && pnpm --dir VibePressAdmin install && pnpm --dir VibePressSSR install",
+    "dev:server": "pnpm --dir VibePressServer start:dev",
+    "dev:admin": "pnpm --dir VibePressAdmin dev",
+    "dev:ssr": "pnpm --dir VibePressSSR dev",
+    "build:all": "pnpm --dir VibePressServer build && pnpm --dir VibePressAdmin build && pnpm --dir VibePressSSR build"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,33 @@
+# VibePress 生产部署编排（参考）
+# 仅编排后端 server 与访客端 ssr 两个服务。
+# 数据库与反向代理均使用外部已有的实例：
+#   - 数据库连接信息填在 VibePressServer/.env.production（DATABASE_*）
+#   - 外部 Nginx 反代到本 compose 暴露的 3003（API）与 3000（访客端）端口，
+#     并把 VibePressAdmin/dist 作为静态站点托管（路径 /admin/）
+
+version: '3.9'
+
+services:
+  server:
+    build: ./VibePressServer
+    env_file: ./VibePressServer/.env.production
+    ports:
+      - '3008:3003'
+    volumes:
+      # 上传文件持久化到宿主机；外部 Nginx 如需静态缓存 /uploads/ 可直接读此目录
+      - ./VibePressServer/uploads:/app/uploads
+    restart: unless-stopped
+
+  ssr:
+    build:
+      context: ./VibePressSSR
+      args:
+        # 构建期注入：Nitro 把浏览器 /api/** 代理到此后端；SSR 服务端直连后端
+        API_PROXY_TARGET: http://server:3003
+        API_INTERNAL_URL: http://server:3003/api/v1
+    env_file: ./VibePressSSR/.env
+    depends_on:
+      - server
+    ports:
+      - '3009:3000'
+    restart: unless-stopped
