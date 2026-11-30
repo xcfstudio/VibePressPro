@@ -19,8 +19,10 @@ function socialIcon(platform: string) {
   return socialIcons[(platform || '').toLowerCase()] || socialIcons.email
 }
 function socialLabel(platform: string) {
-  return (platform || 'link').charAt(0).toUpperCase()
+  return firstChar(platform, 'link').toUpperCase()
 }
+
+const now = useNow()
 
 const flatCats = computed(() => {
   const out: any[] = []
@@ -37,7 +39,7 @@ const flatCats = computed(() => {
 function fmtDate(d: string) {
   if (!d) return ''
   const date = new Date(d)
-  const diff = Date.now() - date.getTime()
+  const diff = now.value - date.getTime()
   const day = 86400000
   if (diff < day) return '今天'
   if (diff < day * 2) return '昨天'
@@ -58,7 +60,7 @@ function tagColor(i: number) {
     <div v-if="author?.name" class="side-card author-card reveal">
       <div class="author-avatar-wrap">
         <img v-if="author.avatar" :src="author.avatar" :alt="author.name" loading="lazy" />
-        <div v-else class="author-avatar-ph">{{ (author.name || '?').charAt(0).toUpperCase() }}</div>
+        <div v-else class="author-avatar-ph">{{ firstChar(author.name, '?').toUpperCase() }}</div>
       </div>
       <h3 class="author-card-name">{{ author.name }}</h3>
       <p v-if="author.bio" class="author-card-bio">{{ author.bio }}</p>

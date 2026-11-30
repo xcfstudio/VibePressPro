@@ -7,5 +7,5 @@ export class Setting {
   @Column({ type: 'jsonb' }) value: any;
   @Column({ length: 64, default: 'general' }) group: string;
   @Column({ default: false }) isPublic: boolean;
-  @UpdateDateColumn() updatedAt: Date;
+  @UpdateDateColumn({ type: 'timestamptz' }) updatedAt: Date;
 }

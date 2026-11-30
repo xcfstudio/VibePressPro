@@ -45,9 +45,9 @@
       </div>
     </template>
     <template v-else>
-      <div v-for="(items, yearKey) in grouped" :key="yearKey" class="archive-group">
-        <h2 class="archive-year">{{ yearKey }}</h2>
-        <NuxtLink v-for="p in items" :key="p.id" :to="`/post/${p.slug}`" class="archive-item">
+      <div v-for="group in grouped" :key="group.year" class="archive-group">
+        <h2 class="archive-year">{{ group.year }}</h2>
+        <NuxtLink v-for="p in group.items" :key="p.id" :to="`/post/${p.slug}`" class="archive-item">
           <span class="archive-date">{{ formatDate(p.publishedAt) }}</span>
           <span class="archive-title">{{ p.title }}</span>
         </NuxtLink>
@@ -112,10 +112,17 @@ const activeFilters = computed(() => {
 const grouped = computed(() => {
   const g: Record<string, any[]> = {}
   for (const p of posts.value) {
-    const y = p.publishedAt ? new Date(p.publishedAt).getFullYear() : '未发布'
+    const y = p.publishedAt ? String(new Date(p.publishedAt).getFullYear()) : '未发布'
     ;(g[y] ||= []).push(p)
   }
-  return g
+  const desc = sort.value !== 'oldest'
+  return Object.keys(g)
+    .sort((a, b) => {
+      const na = Number(a), nb = Number(b)
+      if (Number.isNaN(na) || Number.isNaN(nb)) return a.localeCompare(b)
+      return desc ? nb - na : na - nb
+    })
+    .map((y) => ({ year: y, items: g[y] }))
 })
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))

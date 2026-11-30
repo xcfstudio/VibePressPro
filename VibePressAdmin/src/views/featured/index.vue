@@ -84,7 +84,7 @@
           :class="{ active: pickedId === p.id }"
           @click="pickedId = p.id"
         >
-          <el-image v-if="p.cover?.url" :src="p.cover.thumbnails?.md || p.cover.url" fit="cover" class="picker-thumb" />
+          <el-image v-if="p.cover?.url" :src="p.cover.thumbnails?.md ? p.cover.url + '?size=md' : p.cover.url" fit="cover" class="picker-thumb" />
           <div v-else class="picker-thumb ph">{{ (p.title || '?').charAt(0) }}</div>
           <div class="picker-info">
             <div class="picker-title">{{ p.title }}</div>

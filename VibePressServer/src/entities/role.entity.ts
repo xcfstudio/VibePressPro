@@ -18,6 +18,6 @@ export class Role {
   permissions: Permission[];
 
   @ManyToMany(() => User, (u) => u.roles) users: User[];
-  @CreateDateColumn() createdAt: Date;
-  @UpdateDateColumn() updatedAt: Date;
+  @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
+  @UpdateDateColumn({ type: 'timestamptz' }) updatedAt: Date;
 }

@@ -18,8 +18,8 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick))
 const displayName = computed(() => props.user.nickname || props.user.username)
 const avatarUrl = computed(() => props.user.avatar?.url || '')
 const letter = computed(() => {
-  const ch = (displayName.value || 'U').trim().charAt(0)
-  return (ch ? ch.toUpperCase() : 'U') || 'U'
+  const ch = firstChar(displayName.value, 'U')
+  return ch.toUpperCase() || ch
 })
 
 const roleLabel = computed(() => {

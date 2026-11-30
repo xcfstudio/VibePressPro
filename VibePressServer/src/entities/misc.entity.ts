@@ -5,8 +5,8 @@ export class LinkGroup {
   @PrimaryGeneratedColumn() id: number;
   @Column({ length: 64 }) name: string;
   @Column({ default: 0 }) sort: number;
-  @CreateDateColumn() createdAt: Date;
-  @UpdateDateColumn() updatedAt: Date;
+  @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
+  @UpdateDateColumn({ type: 'timestamptz' }) updatedAt: Date;
 }
 
 @Entity('link')
@@ -22,9 +22,9 @@ export class Link {
   @ManyToOne(() => LinkGroup, { onDelete: 'SET NULL' })
   @JoinColumn({ name: 'groupId' })
   group: LinkGroup | null;
-  @CreateDateColumn() createdAt: Date;
-  @UpdateDateColumn() updatedAt: Date;
-  @DeleteDateColumn({ nullable: true }) deletedAt: Date | null;
+  @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
+  @UpdateDateColumn({ type: 'timestamptz' }) updatedAt: Date;
+  @DeleteDateColumn({ type: 'timestamptz', nullable: true }) deletedAt: Date | null;
 }
 
 @Entity('page')
@@ -37,9 +37,9 @@ export class Page {
   @Column({ length: 200, default: '' }) seoTitle: string;
   @Column({ length: 500, default: '' }) seoDescription: string;
   @Column({ default: true }) isPublished: boolean;
-  @CreateDateColumn() createdAt: Date;
-  @UpdateDateColumn() updatedAt: Date;
-  @DeleteDateColumn({ nullable: true }) deletedAt: Date | null;
+  @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
+  @UpdateDateColumn({ type: 'timestamptz' }) updatedAt: Date;
+  @DeleteDateColumn({ type: 'timestamptz', nullable: true }) deletedAt: Date | null;
 }
 
 @Entity('audit_log')
@@ -51,7 +51,7 @@ export class AuditLog {
   @Column({ length: 128, default: '' }) target: string;
   @Column({ type: 'jsonb', default: {} }) detail: any;
   @Column({ length: 64, default: '' }) ip: string;
-  @CreateDateColumn() createdAt: Date;
+  @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
 }
 
 @Entity('banner')
@@ -63,8 +63,8 @@ export class Banner {
   @Column({ length: 512, default: '' }) linkUrl: string;
   @Column({ default: 0 }) sort: number;
   @Column({ default: true }) isActive: boolean;
-  @CreateDateColumn() createdAt: Date;
-  @UpdateDateColumn() updatedAt: Date;
+  @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
+  @UpdateDateColumn({ type: 'timestamptz' }) updatedAt: Date;
 }
 
 @Entity('message')
@@ -77,7 +77,7 @@ export class Message {
   @Column({ type: 'varchar', length: 32, default: 'skipped' }) aiStatus: 'skipped' | 'pending' | 'approved' | 'rejected' | 'failed';
   @Column({ length: 64, default: '' }) ip: string;
   @Column({ length: 512, default: '' }) agent: string;
-  @CreateDateColumn() createdAt: Date;
-  @UpdateDateColumn() updatedAt: Date;
-  @DeleteDateColumn({ nullable: true }) deletedAt: Date | null;
+  @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
+  @UpdateDateColumn({ type: 'timestamptz' }) updatedAt: Date;
+  @DeleteDateColumn({ type: 'timestamptz', nullable: true }) deletedAt: Date | null;
 }

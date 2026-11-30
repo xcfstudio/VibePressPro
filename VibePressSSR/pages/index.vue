@@ -10,7 +10,7 @@
 
     <div v-if="banners.length" class="ad-zone reveal">
       <span class="ad-zone-label">AD · 广告</span>
-      <HeroCarousel :banners="banners" />
+      <HeroCarousel :banners="banners" :interval="bannerInterval" />
     </div>
 
     <FeaturedStrip />
@@ -33,7 +33,7 @@
             </div>
             <img
               v-if="post.cover?.url"
-              :src="post.cover.thumbnails?.md || post.cover.url"
+              :src="coverUrl(post.cover)"
               :alt="post.title"
               class="post-card-cover"
               loading="lazy"
@@ -139,6 +139,12 @@ const recentComments = computed(() => recentCommentsData.value || [])
 // 留言板显隐：仅当后台显式关闭（message.enabled === false）时隐藏，缺省/true 均显示，向后兼容
 const messageBoardEnabled = computed(() => (setting.value as any)?.['message.enabled'] !== false)
 
+// 轮播图自动切换间隔：取后台配置，缺省或非法值回退 5000ms，与历史写死值一致
+const bannerInterval = computed(() => {
+  const v = Number((setting.value as any)?.['banner.interval'])
+  return v > 0 ? v : 5000
+})
+
 useSeoMeta({
   title: () => setting.value?.['site.name'] || '首页',
   description: () => setting.value?.['site.description'] || 'VibePress 博客首页',
@@ -148,6 +154,16 @@ useCanonical()
 function setSort(s: 'latest' | 'hot') {
   if (sort.value === s) return
   navigateTo({ query: { ...route.query, sort: s, page: 1 } })
+}
+
+// cover.thumbnails 是 { sm?: boolean; md?: boolean; lg?: boolean }，仅标记对应尺寸缩略图是否存在，
+// 真正的取图地址需在 cover.url 后拼接 ?size=<size>；兼容历史上可能存为字符串 URL 的情况。
+function coverUrl(cover: any, size: 'sm' | 'md' | 'lg' = 'md') {
+  if (!cover?.url) return ''
+  const t = cover.thumbnails?.[size]
+  if (typeof t === 'string' && t) return t
+  if (t) return `${cover.url}?size=${size}`
+  return cover.url
 }
 
 function formatDate(v: string) { return v ? new Date(v).toLocaleDateString('zh-CN') : '' }

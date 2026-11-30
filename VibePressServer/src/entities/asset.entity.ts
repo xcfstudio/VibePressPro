@@ -15,6 +15,6 @@ export class Asset {
   @Column({ length: 512 }) url: string;
   @Column({ type: 'jsonb', default: {} }) thumbnails: { sm?: boolean; md?: boolean; lg?: boolean };
   @Column({ type: "int", nullable: true }) uploadedBy: number | null;
-  @CreateDateColumn() createdAt: Date;
-  @DeleteDateColumn({ nullable: true }) deletedAt: Date | null;
+  @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
+  @DeleteDateColumn({ type: 'timestamptz', nullable: true }) deletedAt: Date | null;
 }

@@ -25,7 +25,7 @@
         </div>
       </div>
       <el-empty v-if="!list.length && !loading" description="暂无资源" />
-      <div class="pagination-wrap"><el-pagination background layout="total, prev, pager, next" :total="total" v-model:current-page="page" @change="load" /></div>
+      <div class="pagination-wrap"><el-pagination background layout="total, prev, pager, next" :total="total" :page-size="pageSize" v-model:current-page="page" @change="load" /></div>
     </el-card>
   </div>
 </template>
@@ -37,12 +37,13 @@ import { Upload, Search } from '@element-plus/icons-vue'
 import { assetApi } from '@/api'
 
 const list = ref<any[]>([]), total = ref(0), page = ref(1), loading = ref(false)
+const pageSize = 24
 const keyword = ref(''), keywordInput = ref('')
 const uploader = ref<HTMLInputElement>()
 let searchTimer: ReturnType<typeof setTimeout> | null = null
 async function load() {
   loading.value = true
-  try { const d: any = await assetApi.list({ page: page.value, pageSize: 24, keyword: keyword.value || undefined }); list.value = d.list; total.value = d.total }
+  try { const d: any = await assetApi.list({ page: page.value, pageSize, keyword: keyword.value || undefined }); list.value = d.list; total.value = d.total }
   finally { loading.value = false }
 }
 function onSearch() {

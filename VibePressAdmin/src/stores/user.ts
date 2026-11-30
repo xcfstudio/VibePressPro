@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import rawHttp from '@/utils/rawHttp'
+import request from '@/utils/request'
 
 interface UserInfo {
   id: number
@@ -50,10 +51,8 @@ export const useUserStore = defineStore('user', {
       return data.accessToken
     },
     async fetchUserInfo() {
-      const res: any = await rawHttp.get('/auth/me', {
-        headers: { Authorization: `Bearer ${this.token}` },
-      })
-      this.userInfo = res.data.data
+      const res: any = await request.get('/auth/me')
+      this.userInfo = res
       return this.userInfo
     },
     logout() {

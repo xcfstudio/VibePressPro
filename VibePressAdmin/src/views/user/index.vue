@@ -1,7 +1,7 @@
 <template>
   <div class="page-container">
     <el-card>
-      <template #header><div class="page-header"><h2>用户管理</h2></div></template>
+      <template #header><div class="page-header"><h2>用户管理</h2><el-button type="primary" size="small" @click="openCreate">创建用户</el-button></div></template>
       <el-table :data="list" v-loading="loading" stripe>
         <el-table-column prop="id" label="ID" width="70" />
         <el-table-column prop="username" label="用户名" />
@@ -18,7 +18,7 @@
           </template>
         </el-table-column>
       </el-table>
-      <div class="pagination-wrap"><el-pagination background layout="total, prev, pager, next" :total="total" v-model:current-page="page" @change="load" /></div>
+      <div class="pagination-wrap"><el-pagination background layout="total, prev, pager, next" :total="total" :page-size="pageSize" v-model:current-page="page" @change="load" /></div>
     </el-card>
 
     <el-card style="margin-top:16px">
@@ -32,16 +32,19 @@
       </el-table>
     </el-card>
 
-    <el-dialog v-model="dialog" title="编辑用户" width="440px">
+    <el-dialog v-model="dialog" :title="isCreate ? '创建用户' : '编辑用户'" width="440px">
       <el-form label-position="top">
-        <el-form-item label="昵称"><el-input v-model="editForm.nickname" /></el-form-item>
+        <el-form-item label="用户名"><el-input v-model="editForm.username" :disabled="!isCreate" :placeholder="isCreate ? '登录用户名，唯一' : currentUsername" v-no-autofill /></el-form-item>
+        <el-form-item v-if="isCreate" label="密码"><el-input v-model="editForm.password" type="password" show-password placeholder="至少 6 位" v-no-autofill /></el-form-item>
+        <el-form-item label="邮箱"><el-input v-model="editForm.email" placeholder="留空则清除邮箱" /></el-form-item>
+        <el-form-item label="昵称"><el-input v-model="editForm.nickname" placeholder="留空则默认为用户名" /></el-form-item>
         <el-form-item label="角色">
           <el-select v-model="editForm.roleCodes" multiple style="width:100%"><el-option v-for="r in roles" :key="r.code" :label="r.name" :value="r.code" /></el-select>
         </el-form-item>
         <el-form-item label="状态"><el-select v-model="editForm.status" style="width:100%"><el-option label="正常" value="active" /><el-option label="禁用" value="disabled" /></el-select></el-form-item>
-        <el-form-item label="重置密码">
+        <el-form-item v-if="!isCreate" label="重置密码">
           <div style="display:flex;gap:8px">
-            <el-input v-model="resetPwd" type="password" show-password placeholder="留空则不重置，至少 6 位" />
+            <el-input v-model="resetPwd" type="password" show-password placeholder="留空则不重置，至少 6 位" v-no-autofill />
             <el-button type="warning" @click="doResetPassword">重置密码</el-button>
           </div>
         </el-form-item>
@@ -71,13 +74,14 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { userApi } from '@/api'
 
 const list = ref<any[]>([]), total = ref(0), page = ref(1), loading = ref(false)
+const pageSize = 20
 const roles = ref<any[]>([]), permissions = ref<any[]>([])
-const dialog = ref(false), editForm = reactive<any>({ nickname:'', roleCodes:[], status:'active' }), currentId = ref(0), currentUsername = ref(''), resetPwd = ref('')
+const dialog = ref(false), isCreate = ref(false), editForm = reactive<any>({ username:'', password:'', nickname:'', email:'', roleCodes:[], status:'active' }), currentId = ref(0), currentUsername = ref(''), resetPwd = ref('')
 const roleDialog = ref(false), editRole = ref<any>(null), roleForm = reactive<any>({ code:'', name:'', description:'', permissions:[] })
 
 async function load() {
   loading.value = true
-  try { const d: any = await userApi.list({ page: page.value, pageSize: 20 }); list.value = d.list; total.value = d.total }
+  try { const d: any = await userApi.list({ page: page.value, pageSize }); list.value = d.list; total.value = d.total }
   finally { loading.value = false }
 }
 async function loadMeta() {
@@ -86,8 +90,23 @@ async function loadMeta() {
 }
 onMounted(() => { load(); loadMeta() })
 
-function edit(row: any) { currentId.value = row.id; currentUsername.value = row.username; resetPwd.value = ''; Object.assign(editForm, { nickname: row.nickname, roleCodes: row.roles, status: row.status }); dialog.value = true }
-async function saveUser() { await userApi.adminUpdate(currentId.value, editForm); ElMessage.success('保存成功'); dialog.value = false; load() }
+function edit(row: any) { isCreate.value = false; currentId.value = row.id; currentUsername.value = row.username; resetPwd.value = ''; Object.assign(editForm, { username: row.username, password: '', nickname: row.nickname, email: row.email || '', roleCodes: row.roles, status: row.status }); dialog.value = true }
+function openCreate() {
+  isCreate.value = true; currentId.value = 0; currentUsername.value = ''; resetPwd.value = ''
+  const defaultRoles = roles.value.some((r: any) => r.code === 'visitor') ? ['visitor'] : []
+  Object.assign(editForm, { username: '', password: '', nickname: '', email: '', roleCodes: defaultRoles, status: 'active' })
+  dialog.value = true
+}
+async function saveUser() {
+  if (isCreate.value) {
+    if (!editForm.username.trim()) { ElMessage.warning('请输入用户名'); return }
+    if (!editForm.password || editForm.password.length < 6) { ElMessage.warning('密码长度不能少于 6 位'); return }
+    await userApi.create({ username: editForm.username, password: editForm.password, email: editForm.email, nickname: editForm.nickname, roleCodes: editForm.roleCodes, status: editForm.status })
+  } else {
+    await userApi.adminUpdate(currentId.value, { email: editForm.email, nickname: editForm.nickname, roleCodes: editForm.roleCodes, status: editForm.status })
+  }
+  ElMessage.success('保存成功'); dialog.value = false; load()
+}
 async function doResetPassword() {
   if (!resetPwd.value || resetPwd.value.length < 6) { ElMessage.warning('新密码长度不能少于 6 位'); return }
   try { await ElMessageBox.confirm(`确定将用户「${currentUsername.value}」的密码重置为指定值？重置后该用户的登录会话将失效。`, '提示', { type: 'warning' }) } catch { return }

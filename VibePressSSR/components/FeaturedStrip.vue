@@ -7,12 +7,18 @@ const items = computed(() => {
   return Array.isArray(list) ? list : []
 })
 
+// cover.thumbnails 仅标记各尺寸是否存在（boolean），实际取图需拼接 ?size=md；兼容历史字符串 URL。
 function coverUrl(p: any) {
   const c = p?.cover
-  return c?.thumbnails?.medium || c?.url || ''
+  if (!c?.url) return ''
+  const t = c.thumbnails?.md
+  if (typeof t === 'string' && t) return t
+  if (t) return `${c.url}?size=md`
+  return c.url
 }
 function firstChar(s: string) {
-  return (s || '?').trim().charAt(0).toUpperCase()
+  const v = (s || '?').trim()
+  return (Array.from(v)[0] || '?').toUpperCase()
 }
 function fmtDate(d: string) {
   if (!d) return ''

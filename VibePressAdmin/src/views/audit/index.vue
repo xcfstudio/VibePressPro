@@ -68,7 +68,7 @@
           <el-dialog v-model="detailVisible" title="操作详情" width="640px">
             <pre class="detail-pre">{{ detailText }}</pre>
           </el-dialog>
-          <div class="pagination-wrap"><el-pagination background layout="total, prev, pager, next" :total="total" v-model:current-page="page" @change="loadLogs" /></div>
+          <div class="pagination-wrap"><el-pagination background layout="total, prev, pager, next" :total="total" :page-size="pageSize" v-model:current-page="page" @change="loadLogs" /></div>
         </el-card>
       </el-col>
     </el-row>
@@ -80,6 +80,7 @@ import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { miscApi } from '@/api'
 const logs = ref<any[]>([]), total = ref(0), page = ref(1)
+const pageSize = 20
 const words = ref<any[]>([]), wordTotal = ref(0), wordPage = ref(1), wordPageSize = 10
 const newWord = ref(''), searchKeyword = ref('')
 const fileInput = ref<HTMLInputElement>()
@@ -88,7 +89,7 @@ const detailRow = ref<any>(null)
 function hasDetail(row: any) { return !!(row.detail && typeof row.detail === 'object' && Object.keys(row.detail).length) }
 function showDetail(row: any) { detailRow.value = row; detailVisible.value = true }
 const detailText = computed(() => detailRow.value ? JSON.stringify(detailRow.value.detail, null, 2) : '')
-async function loadLogs() { const d: any = await miscApi.auditLogs({ page: page.value, pageSize: 20 }); logs.value = d.list; total.value = d.total }
+async function loadLogs() { const d: any = await miscApi.auditLogs({ page: page.value, pageSize }); logs.value = d.list; total.value = d.total }
 async function loadWords() {
   const d: any = await miscApi.sensitive({ page: wordPage.value, pageSize: wordPageSize, keyword: searchKeyword.value })
   words.value = d.list; wordTotal.value = d.total

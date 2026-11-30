@@ -105,6 +105,13 @@
               <div class="form-tip">访客端（SSR）的主色调，保存后刷新访客端页面生效；深色模式会自动派生出对应的柔和色与渐变</div>
             </el-form-item>
 
+            <h3 class="group-title">首页轮播</h3>
+            <el-form-item label="自动切换间隔">
+              <el-input-number v-model="values['banner.interval']" :min="1000" :max="60000" :step="1000" controls-position="right" style="width:200px" />
+              <span style="margin-left:10px;color:var(--el-text-color-secondary);font-size:13px">毫秒（如 5000 = 5 秒）</span>
+              <div class="form-tip">首页 Banner 轮播图自动切换到下一张的时间间隔；保存后刷新访客端首页生效。</div>
+            </el-form-item>
+
             <h3 class="group-title">后台登录页</h3>
             <el-form-item label="登录页背景图">
               <div class="avatar-row">
@@ -379,6 +386,7 @@ async function load() {
     })
     if (values['site.authorSocial'] == null) values['site.authorSocial'] = []
     if (values['message.enabled'] == null) values['message.enabled'] = true
+    if (values['banner.interval'] == null) values['banner.interval'] = 5000
     if (values['ai.allowThink'] == null) values['ai.allowThink'] = false
     if (values['site.themeDefault'] == null) values['site.themeDefault'] = 'system'
     if (values['site.themeColor'] == null) values['site.themeColor'] = DEFAULT_THEME_COLOR

@@ -50,11 +50,11 @@
 <script setup lang="ts">
 interface Banner { id: number; title: string; description: string; imageUrl: string; linkUrl: string }
 
-const props = defineProps<{ banners: Banner[] }>()
+const props = withDefaults(defineProps<{ banners: Banner[]; interval?: number }>(), { interval: 5000 })
 
 const current = ref(0)
 let timer: any = null
-const INTERVAL = 5000
+const intervalMs = computed(() => (props.interval && props.interval > 0 ? props.interval : 5000))
 
 function next() { current.value = (current.value + 1) % props.banners.length }
 function prev() { current.value = (current.value - 1 + props.banners.length) % props.banners.length }
@@ -62,7 +62,7 @@ function go(i: number) { current.value = i }
 
 function start() {
   stop()
-  if (props.banners.length > 1) timer = setInterval(next, INTERVAL)
+  if (props.banners.length > 1) timer = setInterval(next, intervalMs.value)
 }
 function stop() { if (timer) { clearInterval(timer); timer = null } }
 function pause() { stop() }
@@ -76,6 +76,8 @@ function onTouchEnd(e: TouchEvent) {
 }
 
 watch(() => props.banners.length, () => { if (current.value >= props.banners.length) current.value = 0 })
+// 间隔配置变化时，若轮播正在运行则以新间隔重启（不影响鼠标悬停暂停态）
+watch(intervalMs, () => { if (timer) start() })
 
 onMounted(start)
 onBeforeUnmount(stop)

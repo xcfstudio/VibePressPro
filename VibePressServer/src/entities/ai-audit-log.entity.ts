@@ -11,5 +11,5 @@ export class AiAuditLog {
   @Column({ type: 'text' }) content: string;
   @Column({ type: 'varchar', length: 32 }) aiStatus: 'rejected' | 'failed';
   @Column({ type: 'text', default: '' }) reason: string;
-  @CreateDateColumn() createdAt: Date;
+  @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
 }

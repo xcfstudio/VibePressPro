@@ -11,6 +11,8 @@ services:
   server:
     build: ./VibePressServer
     env_file: ./VibePressServer/.env.production
+    environment:
+      - TZ=Asia/Shanghai
     ports:
       - '3008:3003'
     volumes:
@@ -26,6 +28,8 @@ services:
         API_PROXY_TARGET: http://server:3003
         API_INTERNAL_URL: http://server:3003/api/v1
     env_file: ./VibePressSSR/.env
+    environment:
+      - TZ=Asia/Shanghai
     depends_on:
       - server
     ports:

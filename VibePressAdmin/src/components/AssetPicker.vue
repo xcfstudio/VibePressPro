@@ -20,11 +20,17 @@
         <el-button v-if="showUpload" type="primary" size="small" @click="uploader?.click()">
           <el-icon><Upload /></el-icon> 上传图片
         </el-button>
-        <el-button v-if="showPaste" size="small" @click="pasteFromClipboard">
-          <el-icon><DocumentCopy /></el-icon> 粘贴
-        </el-button>
+        <el-tooltip :content="pasteTip" placement="top">
+          <el-button v-if="showPaste" size="small" @click="pasteFromClipboard">
+            <el-icon><DocumentCopy /></el-icon> 粘贴
+          </el-button>
+        </el-tooltip>
         <input ref="uploader" type="file" :accept="accept" multiple style="display: none" @change="onUpload" />
       </div>
+    </div>
+
+    <div v-if="showPaste" class="asset-picker-hint">
+      提示：可按 <kbd>Ctrl</kbd>+<kbd>V</kbd> 直接粘贴剪贴板图片
     </div>
 
     <div v-loading="loading" class="asset-picker-grid">
@@ -63,7 +69,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref, watch, computed, onMounted, onBeforeUnmount } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search, Upload, DocumentCopy } from '@element-plus/icons-vue'
 import { assetApi } from '@/api'
@@ -149,6 +155,45 @@ watch(() => props.modelValue, (v) => {
   }
 })
 
+const canReadClipboard = !!(
+  typeof window !== 'undefined' &&
+  window.isSecureContext &&
+  (navigator as any).clipboard &&
+  typeof (navigator as any).clipboard.read === 'function'
+)
+const pasteTip = computed(() =>
+  canReadClipboard ? '点击读取剪贴板图片，或直接按 Ctrl+V' : '当前环境需按 Ctrl+V 粘贴图片'
+)
+
+function extractClipboardImages(e: ClipboardEvent): File[] {
+  const cd = e.clipboardData
+  if (!cd) return []
+  const files: File[] = []
+  for (const f of Array.from(cd.files || [])) {
+    if (f.type.startsWith('image/')) files.push(f)
+  }
+  if (!files.length && cd.items) {
+    for (const it of Array.from(cd.items)) {
+      if (it.kind === 'file' && it.type.startsWith('image/')) {
+        const f = it.getAsFile()
+        if (f) files.push(f)
+      }
+    }
+  }
+  return files
+}
+
+function onPaste(e: ClipboardEvent) {
+  if (!props.modelValue) return
+  const images = extractClipboardImages(e)
+  if (!images.length) return
+  e.preventDefault()
+  uploadFiles(images)
+}
+
+onMounted(() => window.addEventListener('paste', onPaste))
+onBeforeUnmount(() => window.removeEventListener('paste', onPaste))
+
 async function onUpload(e: Event) {
   const input = e.target as HTMLInputElement
   const files = Array.from(input.files || [])
@@ -158,6 +203,10 @@ async function onUpload(e: Event) {
 }
 
 async function pasteFromClipboard() {
+  if (!canReadClipboard) {
+    ElMessage.info('当前环境不支持直接读取剪贴板，请按 Ctrl+V 粘贴图片')
+    return
+  }
   try {
     const items = await navigator.clipboard.read()
     const imageItem = items.find((item) => item.types.some((t) => t.startsWith('image/')))
@@ -171,7 +220,7 @@ async function pasteFromClipboard() {
     const file = new File([blob], `clipboard-${Date.now()}.${ext}`, { type: imageType })
     await uploadFiles([file])
   } catch {
-    ElMessage.warning('无法读取剪贴板，请检查浏览器权限')
+    ElMessage.warning('无法读取剪贴板，请检查浏览器权限，或改用 Ctrl+V 粘贴')
   }
 }
 
@@ -207,6 +256,24 @@ async function uploadFiles(files: File[]) {
   gap: 12px;
 }
 .asset-picker-actions { display: flex; gap: 8px; }
+.asset-picker-hint {
+  font-size: 12px;
+  color: #9ca3af;
+  margin: -4px 0 10px;
+}
+.asset-picker-hint kbd {
+  display: inline-block;
+  padding: 0 5px;
+  font-size: 11px;
+  line-height: 18px;
+  background: #f3f4f6;
+  border: 1px solid #d1d5db;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  color: #4b5563;
+  font-family: inherit;
+  margin: 0 1px;
+}
 .asset-picker-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));

@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException, BadRequestException, ForbiddenException, Logger } from '@nestjs/common';
+import { Injectable, UnauthorizedException, BadRequestException, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -134,9 +134,6 @@ export class AuthService {
   }
 
   async issueTokens(user: User) {
-    if ((user.permissions || []).length === 0) {
-      throw new ForbiddenException('该账号无权访问管理后台，请联系管理员');
-    }
     const payload = { sub: user.id, username: user.username };
     const accessToken = await this.jwt.signAsync(payload, {
       secret: this.config.jwt.accessSecret,
@@ -153,6 +150,8 @@ export class AuthService {
         id: user.id,
         username: user.username,
         nickname: user.nickname,
+        email: user.email,
+        bio: user.bio,
         avatar: user.avatar,
         roles: (user.roles || []).map((r) => r.code),
         permissions: user.permissions,

@@ -26,6 +26,11 @@ export class UserController {
   list(@Query('page') page = 1, @Query('pageSize') pageSize = 20) { return this.users.list(page, pageSize); }
 
   @ApiBearerAuth('access-token') @UseGuards(JwtAuthGuard) @RequirePermission('user.manage')
+  @AuditLog({ action: '用户.创建', target: (_ctx, data) => data?.username || '' })
+  @Post() @ApiOperation({ summary: '管理员创建用户' })
+  create(@Body() dto: any) { return this.users.adminCreate(dto); }
+
+  @ApiBearerAuth('access-token') @UseGuards(JwtAuthGuard) @RequirePermission('user.manage')
   @Get('roles/list') @ApiOperation({ summary: '角色列表' })
   roles() { return this.users.listRoles(); }
 

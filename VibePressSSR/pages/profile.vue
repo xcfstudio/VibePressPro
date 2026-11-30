@@ -19,9 +19,9 @@
           </div>
           <div class="profile-id">
             <div class="profile-name">{{ displayName }}</div>
-            <div class="profile-handle">@{{ auth.user!.username }}</div>
+            <div class="profile-handle">@{{ authUser?.username }}</div>
             <div class="profile-badges">
-              <span v-for="r in (auth.user!.roles || [])" :key="r" class="profile-badge">{{ roleLabel(r) }}</span>
+              <span v-for="r in (authUser?.roles || [])" :key="r" class="profile-badge">{{ roleLabel(r) }}</span>
             </div>
           </div>
         </div>
@@ -29,7 +29,7 @@
         <div class="profile-meta">
           <div class="profile-meta-item">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
-            <span>{{ auth.user!.email || '未绑定邮箱' }}</span>
+            <span>{{ authUser?.email || '未绑定邮箱' }}</span>
           </div>
         </div>
 
@@ -118,11 +118,12 @@ watch(
   { immediate: true },
 )
 
-const displayName = computed(() => auth.user.value?.nickname || auth.user.value?.username || '')
+const authUser = computed(() => auth.user.value)
+const displayName = computed(() => authUser.value?.nickname || authUser.value?.username || '')
 const avatarUrl = computed(() => auth.user.value?.avatar?.url || '')
 const letter = computed(() => {
-  const ch = (displayName.value || 'U').trim().charAt(0)
-  return (ch ? ch.toUpperCase() : 'U') || 'U'
+  const ch = firstChar(displayName.value, 'U')
+  return ch.toUpperCase() || ch
 })
 const roleMap: Record<string, string> = { admin: '管理员', author: '作者', visitor: '访客' }
 function roleLabel(code: string) { return roleMap[code] || code }

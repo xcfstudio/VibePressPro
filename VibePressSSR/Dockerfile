@@ -13,6 +13,10 @@ RUN pnpm build
 
 FROM node:20-alpine AS runner
 WORKDIR /app
+ENV TZ=Asia/Shanghai
+RUN apk add --no-cache tzdata \
+    && cp /usr/share/zoneinfo/Asia/Shanghai /etc/localtime \
+    && echo "Asia/Shanghai" > /etc/timezone
 ENV NODE_ENV=production NITRO_HOST=0.0.0.0 NITRO_PORT=3000
 COPY --from=builder /app/.output ./.output
 EXPOSE 3000

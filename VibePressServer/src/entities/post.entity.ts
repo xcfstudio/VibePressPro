@@ -54,7 +54,7 @@ export class Post {
   @Column({ length: 500, default: '' }) seoDescription: string;
   @Column({ type: 'jsonb', default: {} }) metaJson: Record<string, any>;
 
-  @CreateDateColumn() createdAt: Date;
-  @UpdateDateColumn() updatedAt: Date;
-  @DeleteDateColumn({ nullable: true }) deletedAt: Date | null;
+  @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
+  @UpdateDateColumn({ type: 'timestamptz' }) updatedAt: Date;
+  @DeleteDateColumn({ type: 'timestamptz', nullable: true }) deletedAt: Date | null;
 }

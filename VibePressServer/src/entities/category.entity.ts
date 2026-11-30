@@ -12,8 +12,8 @@ export class Category {
   @Column({ length: 500, default: '' }) description: string;
   @Column({ type: "int", nullable: true }) coverAssetId: number | null;
   @Column({ default: 0 }) postCount: number;
-  @CreateDateColumn() createdAt: Date;
-  @UpdateDateColumn() updatedAt: Date;
-  @DeleteDateColumn({ nullable: true }) deletedAt: Date | null;
+  @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
+  @UpdateDateColumn({ type: 'timestamptz' }) updatedAt: Date;
+  @DeleteDateColumn({ type: 'timestamptz', nullable: true }) deletedAt: Date | null;
   posts: Post[];
 }

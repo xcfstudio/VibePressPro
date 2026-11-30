@@ -9,6 +9,6 @@ export class Tag {
   @Column({ length: 16, default: '#409eff' }) color: string;
   @Column({ default: 0 }) postCount: number;
   @ManyToMany(() => Post, (p) => p.tags) posts: Post[];
-  @CreateDateColumn() createdAt: Date;
-  @UpdateDateColumn() updatedAt: Date;
+  @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
+  @UpdateDateColumn({ type: 'timestamptz' }) updatedAt: Date;
 }

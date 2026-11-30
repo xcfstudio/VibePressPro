@@ -1,5 +1,6 @@
 import * as sanitizeHtml from 'sanitize-html';
 import TurndownService = require('turndown');
+import { gfm } from 'turndown-plugin-gfm';
 import { marked } from 'marked';
 
 marked.setOptions({ gfm: true, breaks: true });
@@ -35,6 +36,7 @@ export function sanitizeHtmlContent(html: string): string {
 }
 
 const turndown = new TurndownService({ headingStyle: 'atx', codeBlockStyle: 'fenced' });
+turndown.use(gfm);
 export function htmlToMarkdown(html: string): string {
   return turndown.turndown(html || '');
 }

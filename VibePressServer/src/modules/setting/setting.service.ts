@@ -10,6 +10,7 @@ const PUBLIC_KEYS = new Set([
   'post.pageSize', 'comment.requireLogin', 'user.allowRegister',
   'message.enabled',
   'admin.loginBg',
+  'banner.interval',
 ]);
 
 const PUBLIC_DEFAULT_SETTINGS: Array<{ key: string; value: any; group: string }> = [
@@ -17,6 +18,7 @@ const PUBLIC_DEFAULT_SETTINGS: Array<{ key: string; value: any; group: string }>
   { key: 'site.navMenu', value: [], group: 'site' },
   { key: 'message.enabled', value: true, group: 'message' },
   { key: 'admin.loginBg', value: '', group: 'admin' },
+  { key: 'banner.interval', value: 5000, group: 'banner' },
 ];
 
 const DEFAULT_AI_PROMPTS: Record<string, string> = {

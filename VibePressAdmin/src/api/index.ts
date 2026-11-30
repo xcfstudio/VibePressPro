@@ -16,6 +16,7 @@ export const userApi = {
   list: (params: any) => request.get('/user', { params }),
   get: (id: number) => request.get(`/user/${id}`),
   updateSelf: (data: any) => request.put('/user', data),
+  create: (data: any) => request.post('/user', data),
   adminUpdate: (id: number, data: any) => request.put(`/user/${id}`, data),
   resetPassword: (id: number, newPassword: string) => request.patch(`/user/${id}/password`, { newPassword }),
   remove: (id: number) => request.delete(`/user/${id}`),

@@ -14,7 +14,7 @@
 [![](https://img.shields.io/badge/Node-%E2%89%A520-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](#-license)
 
-![VibePressPro Preview](https://a0ai.marscode.cn/api/ide/v1/text_to_image?prompt=Modern%20headless%20CMS%20blog%20platform%20dashboard%20preview%2C%20dual-panel%20layout%20showing%20admin%20panel%20and%20visitor%20blog%20page%2C%20clean%20minimal%20design%20with%20blue%20accent%20gradient%2C%20dark%20mode%2C%20article%20cards%20with%20cover%20images%2C%20statistics%20widgets%2C%20navigation%20sidebar%2C%20high%20fidelity%20UI%20mockup%2C%20soft%20rounded%20corners%2C%20professional%20web%20app%20interface&image_size=landscape_16_9)
+![VibePressPro Preview](/md-img/banner_main.png)
 
 </div>
 
@@ -309,3 +309,12 @@ docker compose up -d
 <div align="center">
 <sub>用 ❤️ 打造 · VibePressPro — 让每一篇文字都被看见</sub>
 </div>
+
+## 附录：图集
+![VibePressPro](/md-img/img-01.png)
+![VibePressPro](/md-img/img-02.png)
+![VibePressPro](/md-img/img-03.png)
+![VibePressPro](/md-img/img-04.png)
+![VibePressPro](/md-img/img-05.png)
+
+

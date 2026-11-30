@@ -85,6 +85,7 @@
 
 <script setup lang="ts">
 const api = usePublicApi()
+const now = useNow()
 
 const page = ref(1)
 const pageSize = 10
@@ -209,7 +210,7 @@ function relativeTime(v: string) {
   if (!v) return ''
   const t = new Date(v).getTime()
   if (isNaN(t)) return ''
-  const diff = Date.now() - t
+  const diff = now.value - t
   const min = Math.floor(diff / 60000)
   if (min < 1) return '刚刚'
   if (min < 60) return `${min} 分钟前`
@@ -230,8 +231,8 @@ const avatarGradients = [
   'linear-gradient(135deg,#a18cd1,#fbc2eb)',
 ]
 function avatarLetter(name?: string) {
-  const ch = (name || '匿').trim().charAt(0)
-  return (ch ? ch.toUpperCase() : '匿') || '匿'
+  const ch = firstChar(name, '匿')
+  return ch.toUpperCase() || ch
 }
 function avatarStyle(name?: string) {
   const key = (name || '匿').trim()

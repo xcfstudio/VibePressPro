@@ -11,7 +11,7 @@ export class Notification {
   @Column({ length: 512, default: '' }) content: string;
   @Column({ type: 'jsonb', default: {} }) payload: any;
   @Column({ default: false }) isRead: boolean;
-  @CreateDateColumn() createdAt: Date;
+  @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
 }
 
 @Entity('subscriber')
@@ -20,7 +20,7 @@ export class Subscriber {
   @Column({ unique: true, length: 128 }) email: string;
   @Column({ length: 64, unique: true }) token: string;
   @Column({ type: 'varchar', length: 32, default: 'active' }) status: 'active' | 'unsubscribed';
-  @CreateDateColumn() createdAt: Date;
+  @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
 }
 
 @Entity('sensitive_word')

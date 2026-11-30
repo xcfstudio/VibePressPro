@@ -10,7 +10,7 @@ export class StatVisitLog {
   @Column({ type: "int", nullable: true }) userId: number | null;
   @Column({ type: "int", nullable: true }) postId: number | null;
   @Column({ type: 'timestamptz', default: () => 'now()' }) visitedAt: Date;
-  @CreateDateColumn() createdAt: Date;
+  @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
 }
 
 @Entity('stat_post_daily')

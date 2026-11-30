@@ -20,7 +20,7 @@
         <el-table-column prop="ua" label="UA" show-overflow-tooltip />
         <el-table-column label="时间" width="170"><template #default="{row}">{{ new Date(row.visitedAt).toLocaleString('zh-CN') }}</template></el-table-column>
       </el-table>
-      <div class="pagination-wrap"><el-pagination background layout="total, prev, pager, next" :total="total" v-model:current-page="page" @change="loadLogs" /></div>
+      <div class="pagination-wrap"><el-pagination background layout="total, prev, pager, next" :total="total" :page-size="pageSize" v-model:current-page="page" @change="loadLogs" /></div>
     </el-card>
   </div>
 </template>
@@ -33,6 +33,7 @@ const cards = ref<any[]>([
   { title:'文章总数', value:0 }, { title:'评论总数', value:0 }, { title:'用户总数', value:0 }, { title:'总访问', value:0 },
 ])
 const logs = ref<any[]>([]), total = ref(0), page = ref(1)
+const pageSize = 20
 const exporting = ref(false)
 async function load() {
   const d: any = await statApi.site()
@@ -41,7 +42,7 @@ async function load() {
     { title:'用户总数', value:d.totalUsers }, { title:'总访问', value:d.totalVisits },
   ]
 }
-async function loadLogs() { const d: any = await statApi.logs({ page: page.value, pageSize: 20 }); logs.value = d.list; total.value = d.total }
+async function loadLogs() { const d: any = await statApi.logs({ page: page.value, pageSize }); logs.value = d.list; total.value = d.total }
 onMounted(() => { load(); loadLogs() })
 
 async function exportLogs() {

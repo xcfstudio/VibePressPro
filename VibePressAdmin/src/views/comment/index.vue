@@ -35,7 +35,7 @@
           </el-table-column>
           <el-table-column prop="reason" label="驳回原因" min-width="260" show-overflow-tooltip />
         </el-table>
-        <div class="pagination-wrap"><el-pagination background layout="total, prev, pager, next" :total="logTotal" v-model:current-page="logPage" @change="loadLogs" /></div>
+        <div class="pagination-wrap"><el-pagination background layout="total, prev, pager, next" :total="logTotal" :page-size="pageSize" v-model:current-page="logPage" @change="loadLogs" /></div>
       </template>
 
       <!-- 评论列表 -->
@@ -56,7 +56,7 @@
             </template>
           </el-table-column>
         </el-table>
-        <div class="pagination-wrap"><el-pagination background layout="total, prev, pager, next" :total="total" v-model:current-page="page" @change="load" /></div>
+        <div class="pagination-wrap"><el-pagination background layout="total, prev, pager, next" :total="total" :page-size="pageSize" v-model:current-page="page" @change="load" /></div>
       </template>
     </el-card>
   </div>
@@ -71,6 +71,7 @@ const activeTab = ref('pending')
 const list = ref<any[]>([]), total = ref(0), page = ref(1), loading = ref(false)
 const logList = ref<any[]>([]), logTotal = ref(0), logPage = ref(1), logLoading = ref(false)
 const logStatus = ref('')
+const pageSize = 20
 
 function statusText(s: string) { return { pending:'待审核', approved:'已通过', rejected:'已驳回' }[s] || s }
 function statusType(s: string): any { return { pending:'warning', approved:'success', rejected:'info' }[s] || 'info' }
@@ -78,14 +79,14 @@ function formatDate(v: string) { return v ? new Date(v).toLocaleString('zh-CN') 
 
 async function load() {
   loading.value = true
-  try { const d: any = await commentApi.adminList({ page: page.value, pageSize: 20, status: activeTab.value || undefined }); list.value = d.list; total.value = d.total }
+  try { const d: any = await commentApi.adminList({ page: page.value, pageSize, status: activeTab.value || undefined }); list.value = d.list; total.value = d.total }
   finally { loading.value = false }
 }
 
 async function loadLogs() {
   logLoading.value = true
   try {
-    const d: any = await commentApi.aiLogs({ page: logPage.value, pageSize: 20, aiStatus: logStatus.value || undefined })
+    const d: any = await commentApi.aiLogs({ page: logPage.value, pageSize, aiStatus: logStatus.value || undefined })
     logList.value = d.list; logTotal.value = d.total
   } finally { logLoading.value = false }
 }

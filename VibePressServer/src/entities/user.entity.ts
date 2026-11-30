@@ -36,9 +36,9 @@ export class User {
   @OneToMany(() => Comment, (c) => c.user) comments: Comment[];
   @OneToMany(() => Notification, (n) => n.user) notifications: Notification[];
 
-  @CreateDateColumn() createdAt: Date;
-  @UpdateDateColumn() updatedAt: Date;
-  @DeleteDateColumn({ nullable: true }) deletedAt: Date | null;
+  @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
+  @UpdateDateColumn({ type: 'timestamptz' }) updatedAt: Date;
+  @DeleteDateColumn({ type: 'timestamptz', nullable: true }) deletedAt: Date | null;
 
   get permissions(): string[] {
     const set = new Set<string>();

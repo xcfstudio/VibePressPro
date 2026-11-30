@@ -17,5 +17,5 @@ export class Featured {
 
   @Column({ length: 200, default: '' }) note: string;
 
-  @CreateDateColumn() createdAt: Date;
+  @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
 }

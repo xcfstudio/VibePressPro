@@ -6,7 +6,7 @@
       </div>
       <h1 class="article-title">{{ post.title }}</h1>
       <div class="article-meta">
-        <span class="author-avatar">{{ (post.author?.nickname || 'V').charAt(0) }}</span>
+        <span class="author-avatar">{{ firstChar(post.author?.nickname, 'V') }}</span>
         <span>{{ post.author?.nickname || '管理员' }}</span>
         <span>·</span>
         <span>{{ formatDate(post.publishedAt || post.createdAt) }}</span>
@@ -48,13 +48,13 @@
         <p v-if="commentMsg" class="comment-msg">{{ commentMsg }}</p>
       </div>
       <div v-for="c in comments?.list" :key="c.id" class="comment-item">
-        <div class="comment-avatar">{{ c.authorName?.charAt(0) }}</div>
+        <div class="comment-avatar">{{ firstChar(c.authorName, '') }}</div>
         <div class="comment-body">
           <div class="comment-author">{{ c.authorName }} <span v-if="pendingCommentIds.includes(c.id)" class="mod-badge">AI审核中</span><span class="comment-time">{{ formatDate(c.createdAt) }}</span></div>
           <div class="comment-content">{{ c.content }}</div>
           <div v-if="c.replies?.length" class="comment-replies">
             <div v-for="r in c.replies" :key="r.id" class="comment-item reply-item">
-              <div class="comment-avatar">{{ r.authorName?.charAt(0) }}</div>
+              <div class="comment-avatar">{{ firstChar(r.authorName, '') }}</div>
               <div class="comment-body">
                 <div class="comment-author">{{ r.authorName }} <span v-if="pendingCommentIds.includes(r.id)" class="mod-badge">AI审核中</span><span class="comment-time">{{ formatDate(r.createdAt) }}</span></div>
                 <div class="comment-content">{{ r.content }}</div>

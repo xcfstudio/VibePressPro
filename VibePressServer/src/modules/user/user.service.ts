@@ -64,9 +64,44 @@ export class UserService {
     return this.findOne(id);
   }
 
-  async adminUpdate(id: number, dto: { roleCodes?: string[]; status?: string; nickname?: string }) {
+  private async applyEmail(u: User, email: string | null | undefined, excludeId?: number) {
+    if (email === undefined) return;
+    const trimmed = email === null ? null : String(email).trim();
+    if (!trimmed) { u.email = null; return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) throw new BadRequestException('邮箱格式不正确');
+    const dup = await this.users.findOne({ where: { email: trimmed } });
+    if (dup && dup.id !== excludeId) throw new BadRequestException('该邮箱已被其他用户使用');
+    u.email = trimmed;
+  }
+
+  async adminCreate(dto: { username: string; password: string; email?: string | null; nickname?: string; roleCodes?: string[]; status?: string }) {
+    const username = String(dto.username || '').trim();
+    if (!username) throw new BadRequestException('用户名不能为空');
+    if (!dto.password || dto.password.length < 6) throw new BadRequestException('密码长度不能少于 6 位');
+    const exists = await this.users.findOne({ where: { username } });
+    if (exists) throw new BadRequestException('用户名已存在');
+    const user = this.users.create({
+      username,
+      email: null,
+      nickname: String(dto.nickname || '').trim() || username,
+      passwordHash: await bcrypt.hash(dto.password, 10),
+      status: dto.status === 'disabled' ? 'disabled' : 'active',
+    });
+    await this.applyEmail(user, dto.email);
+    if (Array.isArray(dto.roleCodes) && dto.roleCodes.length) {
+      user.roles = await this.roles.find({ where: { code: In(dto.roleCodes) } });
+    } else {
+      const visitor = await this.roles.findOne({ where: { code: 'visitor' } });
+      if (visitor) user.roles = [visitor];
+    }
+    await this.users.save(user);
+    return this.findOne(user.id);
+  }
+
+  async adminUpdate(id: number, dto: { roleCodes?: string[]; status?: string; nickname?: string; email?: string | null }) {
     const u = await this.users.findOne({ where: { id } });
     if (!u) throw new NotFoundException('用户不存在');
+    await this.applyEmail(u, dto.email, id);
     if (Array.isArray(dto.roleCodes)) {
       u.roles = dto.roleCodes.length
         ? await this.roles.find({ where: { code: In(dto.roleCodes) } })
