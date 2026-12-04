@@ -1,6 +1,7 @@
 :root {
   --el-color-primary: #6366f1;
   --vp-bg: #f5f7fa;
+  --vp-sticky-top: 20px;
 }
 * { box-sizing: border-box; }
 body {

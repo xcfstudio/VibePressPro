@@ -15,6 +15,7 @@ const allPermissions = [
   ['asset.upload', '上传资源'], ['setting.read', '查看配置'], ['setting.write', '修改配置'],
   ['user.manage', '管理用户与角色'], ['stat.read', '查看统计'], ['link.write', '管理友链'],
   ['page.read', '查看单页'], ['page.write', '管理单页'], ['admin.tools', '运维工具'],
+  ['cache.manage', '管理缓存'],
   ['banner.write', '管理轮播图'],
   ['featured.write', '管理精选推荐'],
   ['message.review', '审核留言'],

@@ -6,6 +6,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import { AppConfigModule } from './config/app.config.module';
+import { RedisModule } from './common/redis/redis.module';
 import { JwtAuthGuard, PermissionGuard } from './common/decorators';
 import { AuthModule } from './modules/auth/auth.module';
 import { UserModule } from './modules/user/user.module';
@@ -18,6 +19,7 @@ import { StatisticModule } from './modules/statistic/statistic.module';
 import { SearchModule } from './modules/search/search.module';
 import { MiscModule } from './modules/misc/misc.module';
 import { FeaturedModule } from './modules/featured/featured.module';
+import { CacheModule } from './modules/cache/cache.module';
 import { AiModule } from './modules/ai/ai.module';
 import { HealthModule } from './health/health.module';
 import { AppTasks } from './tasks/app.tasks';
@@ -31,7 +33,7 @@ import { Tag } from './entities/tag.entity';
 import { Comment } from './entities/comment.entity';
 import { Asset } from './entities/asset.entity';
 import { Setting } from './entities/setting.entity';
-import { StatVisitLog, StatPostDaily } from './entities/stat.entity';
+import { StatVisitLog, StatPostDaily, StatSiteDaily } from './entities/stat.entity';
 import { Notification, Subscriber, SensitiveWord } from './entities/notification.entity';
 import { Link, LinkGroup, Page, AuditLog, Banner, Message } from './entities/misc.entity';
 import { Featured } from './entities/featured.entity';
@@ -42,7 +44,7 @@ import { AuditInterceptor } from './common/audit.interceptor';
 
 const entities = [
   User, Role, Permission, RefreshToken, Post, Category, Tag, Comment, Asset, Setting,
-  StatVisitLog, StatPostDaily, Notification, Subscriber, SensitiveWord, Link, LinkGroup, Page, AuditLog, Banner, Message,
+  StatVisitLog, StatPostDaily, StatSiteDaily, Notification, Subscriber, SensitiveWord, Link, LinkGroup, Page, AuditLog, Banner, Message,
   Featured, AiAuditLog,
 ];
 
@@ -53,6 +55,7 @@ const entities = [
       envFilePath: [`.env.${process.env.NODE_ENV || 'development'}`, '.env'],
     }),
     AppConfigModule,
+    RedisModule,
     JwtModule.registerAsync({
       global: true,
       inject: [ConfigService],
@@ -81,7 +84,7 @@ const entities = [
     ScheduleModule.forRoot(),
     ThrottlerModule.forRoot([{ ttl: 60000, limit: 100 }]),
     AuthModule, UserModule, PostModule, TaxonomyModule, CommentModule,
-    AssetModule, SettingModule, StatisticModule, SearchModule, MiscModule, FeaturedModule, AiModule, HealthModule,
+    AssetModule, SettingModule, StatisticModule, SearchModule, MiscModule, FeaturedModule, CacheModule, AiModule, HealthModule,
   ],
   providers: [
     AppTasks,

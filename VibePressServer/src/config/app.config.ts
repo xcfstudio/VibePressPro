@@ -28,6 +28,25 @@ export class AppConfig {
     };
   }
   get uploadDir() { return this.cs.get<string>('UPLOAD_DIR', './uploads'); }
+  get redis() {
+    return {
+      enabled: this.cs.get<string>('REDIS_ENABLED', 'false') === 'true',
+      url: this.cs.get<string>('REDIS_URL', ''),
+      prefix: this.cs.get<string>('REDIS_PREFIX', 'vp:'),
+    };
+  }
+  get cacheTtl() {
+    const num = (key: string, def: number) => {
+      const v = Number(this.cs.get<string>(key, String(def)));
+      return Number.isFinite(v) && v > 0 ? v : def;
+    };
+    return {
+      long: num('CACHE_TTL_LONG', 600),
+      medium: num('CACHE_TTL_MEDIUM', 300),
+      short: num('CACHE_TTL_SHORT', 120),
+      runtime: num('CACHE_TTL_RUNTIME', 60),
+    };
+  }
   get corsOrigins() { return this.cs.get<string>('CORS_ORIGINS', '').split(',').filter(Boolean); }
   get mailEnabled() { return Boolean(this.cs.get<string>('SMTP_USER', '')); }
   get totp() {

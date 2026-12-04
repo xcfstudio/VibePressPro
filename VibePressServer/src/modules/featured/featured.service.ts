@@ -5,6 +5,7 @@ import { Featured } from '../../entities/featured.entity';
 import { Post } from '../../entities/post.entity';
 import { Role } from '../../entities/role.entity';
 import { Permission } from '../../entities/permission.entity';
+import { CacheService } from '../../common/redis/cache.service';
 
 const PERM_CODE = 'featured.write';
 
@@ -38,6 +39,7 @@ export class FeaturedService implements OnModuleInit {
     @InjectRepository(Post) private posts: Repository<Post>,
     @InjectRepository(Role) private roles: Repository<Role>,
     @InjectRepository(Permission) private permissions: Repository<Permission>,
+    private cache: CacheService,
   ) {}
 
   async onModuleInit() {
@@ -75,17 +77,19 @@ export class FeaturedService implements OnModuleInit {
 
   /** 公开：仅返回已发布的精选文章 */
   async list() {
-    const rows = await this.buildQuery().getMany();
-    return rows
-      .filter((r) => r.post && r.post.status === 'published' && r.post.visibility === 'public' && !(r.post as any).deletedAt)
-      .map((r) => ({
-        id: r.id,
-        postId: r.postId,
-        sort: r.sort,
-        label: r.label,
-        note: r.note,
-        post: publicPost(r.post),
-      }));
+    return this.cache.getOrSet('featured:list', this.cache.ttl.long, async () => {
+      const rows = await this.buildQuery().getMany();
+      return rows
+        .filter((r) => r.post && r.post.status === 'published' && r.post.visibility === 'public' && !(r.post as any).deletedAt)
+        .map((r) => ({
+          id: r.id,
+          postId: r.postId,
+          sort: r.sort,
+          label: r.label,
+          note: r.note,
+          post: publicPost(r.post),
+        }));
+    });
   }
 
   /** 管理端：返回全部精选（含未发布），用于排序与移除 */
@@ -124,7 +128,9 @@ export class FeaturedService implements OnModuleInit {
       note: dto.note || '',
       sort: (Number(max?.m) || -1) + 1,
     });
-    return this.featured.save(item);
+    const saved = await this.featured.save(item);
+    await this.cache.del('featured:list');
+    return saved;
   }
 
   async update(id: number, dto: { label?: string; note?: string; sort?: number }) {
@@ -133,13 +139,16 @@ export class FeaturedService implements OnModuleInit {
     if (dto.label !== undefined) item.label = dto.label;
     if (dto.note !== undefined) item.note = dto.note;
     if (dto.sort !== undefined) item.sort = dto.sort;
-    return this.featured.save(item);
+    const saved = await this.featured.save(item);
+    await this.cache.del('featured:list');
+    return saved;
   }
 
   async remove(id: number) {
     const item = await this.featured.findOne({ where: { id } });
     if (!item) throw new NotFoundException('精选项不存在');
     await this.featured.remove(item);
+    await this.cache.del('featured:list');
     return { success: true };
   }
 
@@ -154,6 +163,7 @@ export class FeaturedService implements OnModuleInit {
       await this.featured.query('ROLLBACK');
       throw e;
     }
+    await this.cache.del('featured:list');
     return { success: true };
   }
 }

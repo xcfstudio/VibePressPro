@@ -12,6 +12,7 @@ import { CreatePostDto, QueryPostDto, UpdatePostDto } from './dto/post.dto';
 import { sanitizeHtmlContent, htmlToMarkdown, markdownToHtml, countWords, readingMinutes, toSlug, toPostSlug, randomSlug } from '../../common/content.util';
 import { paginate } from '../../common/pagination.dto';
 import { AppConfig } from '../../config/app.config';
+import { CacheService } from '../../common/redis/cache.service';
 
 @Injectable()
 export class PostService {
@@ -21,7 +22,23 @@ export class PostService {
     @InjectRepository(Category) private categories: Repository<Category>,
     private ds: DataSource,
     private config: AppConfig,
+    private cache: CacheService,
   ) {}
+
+  /** 文章相关缓存失效：清列表/年份/精选，以及指定文章的详情缓存（按 id 与 slug） */
+  private async invalidatePostCaches(post?: { id: number; slug?: string | null }) {
+    const tasks: Promise<any>[] = [
+      this.cache.delByPrefix('post:list:'),
+      this.cache.del('post:years'),
+      this.cache.del('featured:list'),
+      this.cache.del('feed:rss'),
+    ];
+    if (post) {
+      tasks.push(this.cache.del(`post:detail:${post.id}`));
+      if (post.slug) tasks.push(this.cache.del(`post:detail:${post.slug}`));
+    }
+    await Promise.all(tasks);
+  }
 
   private async resolveTags(names: string[] = []): Promise<Tag[]> {
     const result: Tag[] = [];
@@ -91,7 +108,9 @@ export class PostService {
     while (await this.posts.findOne({ where: { slug: unique } })) unique = `${slug}-${i++}`;
     const post = await this.prepare({ ...dto, slug: unique }, authorId);
     post.slug = unique;
-    return this.posts.save(post);
+    const saved = await this.posts.save(post);
+    await this.invalidatePostCaches({ id: saved.id, slug: saved.slug });
+    return saved;
   }
 
   async update(id: number, dto: UpdatePostDto, user: User) {
@@ -104,7 +123,11 @@ export class PostService {
       const dup = await this.posts.findOne({ where: { slug: updated.slug } });
       if (dup && dup.id !== id) updated.slug = `${updated.slug}-${Date.now()}`;
     }
-    return this.posts.save(updated);
+    const oldSlug = post.slug;
+    const saved = await this.posts.save(updated);
+    await this.invalidatePostCaches({ id, slug: saved.slug });
+    if (oldSlug && oldSlug !== saved.slug) await this.cache.del(`post:detail:${oldSlug}`);
+    return saved;
   }
 
   private assertOwnership(post: Post, user: User) {
@@ -117,41 +140,47 @@ export class PostService {
     if (!post) throw new NotFoundException('文章不存在');
     this.assertOwnership(post, user);
     await this.posts.softRemove(post);
+    await this.invalidatePostCaches({ id, slug: post.slug });
     return { success: true };
   }
 
   async findPublic(query: QueryPostDto) {
-    const qb = this.posts.createQueryBuilder('p')
-      .leftJoinAndSelect('p.category', 'c')
-      .leftJoinAndSelect('p.tags', 'tags')
-      .leftJoinAndSelect('p.cover', 'cover')
-      .leftJoinAndSelect('p.author', 'author')
-      .where('p.status = :status AND p.visibility = :visibility AND p.deletedAt IS NULL',
-        { status: 'published', visibility: 'public' });
-    if (query.categoryId) qb.andWhere('p.categoryId = :categoryId', { categoryId: query.categoryId });
-    if (query.tagId) qb.andWhere('EXISTS (SELECT 1 FROM post_tag pt WHERE pt."postId" = p.id AND pt."tagId" = :tagId)', { tagId: query.tagId });
-    if (query.keyword) qb.andWhere('(p.title ILIKE :kw OR p.summary ILIKE :kw)', { kw: `%${query.keyword}%` });
-    if (query.year) qb.andWhere('EXTRACT(YEAR FROM p.publishedAt) = :year', { year: query.year });
-    if (query.sort === 'hot') qb.orderBy('p.views', 'DESC');
-    else if (query.sort === 'top') qb.orderBy('p.isTop', 'DESC').addOrderBy('p.publishedAt', 'DESC');
-    else if (query.sort === 'oldest') qb.orderBy('p.publishedAt', 'ASC');
-    else qb.orderBy('p.publishedAt', 'DESC');
-    qb.skip((query.page - 1) * query.pageSize).take(query.pageSize);
-    const [list, total] = await qb.getManyAndCount();
-    return paginate(this.stripSensitive(list), total, query.page, query.pageSize);
+    const key = `post:list:${CacheService.hash(query)}`;
+    return this.cache.getOrSet(key, this.cache.ttl.medium, async () => {
+      const qb = this.posts.createQueryBuilder('p')
+        .leftJoinAndSelect('p.category', 'c')
+        .leftJoinAndSelect('p.tags', 'tags')
+        .leftJoinAndSelect('p.cover', 'cover')
+        .leftJoinAndSelect('p.author', 'author')
+        .where('p.status = :status AND p.visibility = :visibility AND p.deletedAt IS NULL',
+          { status: 'published', visibility: 'public' });
+      if (query.categoryId) qb.andWhere('p.categoryId = :categoryId', { categoryId: query.categoryId });
+      if (query.tagId) qb.andWhere('EXISTS (SELECT 1 FROM post_tag pt WHERE pt."postId" = p.id AND pt."tagId" = :tagId)', { tagId: query.tagId });
+      if (query.keyword) qb.andWhere('(p.title ILIKE :kw OR p.summary ILIKE :kw)', { kw: `%${query.keyword}%` });
+      if (query.year) qb.andWhere('EXTRACT(YEAR FROM p.publishedAt) = :year', { year: query.year });
+      if (query.sort === 'hot') qb.orderBy('p.views', 'DESC');
+      else if (query.sort === 'top') qb.orderBy('p.isTop', 'DESC').addOrderBy('p.publishedAt', 'DESC');
+      else if (query.sort === 'oldest') qb.orderBy('p.publishedAt', 'ASC');
+      else qb.orderBy('p.publishedAt', 'DESC');
+      qb.skip((query.page - 1) * query.pageSize).take(query.pageSize);
+      const [list, total] = await qb.getManyAndCount();
+      return paginate(this.stripSensitive(list), total, query.page, query.pageSize);
+    });
   }
 
   /** 返回存在已发布公开文章的年份列表（降序），供归档页年份筛选使用 */
   async getYears() {
-    const rows = await this.posts.createQueryBuilder('p')
-      .select('EXTRACT(YEAR FROM p.publishedAt)', 'year')
-      .where('p.status = :status AND p.visibility = :visibility AND p.deletedAt IS NULL',
-        { status: 'published', visibility: 'public' })
-      .andWhere('p.publishedAt IS NOT NULL')
-      .groupBy('year')
-      .orderBy('year', 'DESC')
-      .getRawMany<{ year: string }>();
-    return rows.map((r) => Number(r.year));
+    return this.cache.getOrSet('post:years', this.cache.ttl.long, async () => {
+      const rows = await this.posts.createQueryBuilder('p')
+        .select('EXTRACT(YEAR FROM p.publishedAt)', 'year')
+        .where('p.status = :status AND p.visibility = :visibility AND p.deletedAt IS NULL',
+          { status: 'published', visibility: 'public' })
+        .andWhere('p.publishedAt IS NOT NULL')
+        .groupBy('year')
+        .orderBy('year', 'DESC')
+        .getRawMany<{ year: string }>();
+      return rows.map((r) => Number(r.year));
+    });
   }
 
   async findOwn(query: QueryPostDto, user: User) {
@@ -163,22 +192,40 @@ export class PostService {
     if (!user.permissions.includes('*')) qb.andWhere('p.authorId = :authorId', { authorId: user.id });
     if (query.categoryId) qb.andWhere('p.categoryId = :categoryId', { categoryId: query.categoryId });
     if (query.keyword) qb.andWhere('(p.title ILIKE :kw OR p.summary ILIKE :kw)', { kw: `%${query.keyword}%` });
+    const dir: 'ASC' | 'DESC' = query.order === 'asc' ? 'ASC' : 'DESC';
     switch (query.sort) {
       case 'published':
-        qb.orderBy('p.publishedAt', 'DESC'); break;
+        qb.orderBy('p.publishedAt', dir); break;
       case 'views': case 'hot':
-        qb.orderBy('p.views', 'DESC'); break;
+        qb.orderBy('p.views', dir); break;
       case 'top':
-        qb.orderBy('p.isTop', 'DESC').addOrderBy('p.publishedAt', 'DESC'); break;
+        qb.orderBy('p.isTop', dir).addOrderBy('p.publishedAt', 'DESC'); break;
+      case 'id':
+        qb.orderBy('p.id', dir); break;
+      case 'title':
+        qb.orderBy('p.title', dir); break;
       case 'created':
-        qb.orderBy('p.createdAt', 'DESC'); break;
+        qb.orderBy('p.createdAt', dir); break;
       case 'updated':
       default:
-        qb.orderBy('p.updatedAt', 'DESC'); break;
+        qb.orderBy('p.updatedAt', dir); break;
     }
     qb.skip((query.page - 1) * query.pageSize).take(query.pageSize);
     const [list, total] = await qb.getManyAndCount();
     return paginate(list, total, query.page, query.pageSize);
+  }
+
+  /** 按文章 ID 批量取标题（仅查 id + title 两列，不排除软删除，用于日志等场景反查） */
+  async getTitlesByIds(ids: number[]): Promise<Record<number, string>> {
+    const unique = [...new Set((ids || []).map((n) => Number(n)).filter((n) => Number.isFinite(n) && n > 0))];
+    if (!unique.length) return {};
+    const rows = await this.posts.createQueryBuilder('p')
+      .select(['p.id', 'p.title'])
+      .where('p.id IN (:...ids)', { ids: unique })
+      .getMany();
+    const map: Record<number, string> = {};
+    for (const r of rows) map[r.id] = r.title;
+    return map;
   }
 
   private stripSensitive(list: Post[]) {
@@ -190,6 +237,14 @@ export class PostService {
 
   async findOne(idOrSlug: string | number, user?: User, unlockToken?: string) {
     const raw = String(idOrSlug);
+    const cacheable = !user && !unlockToken;
+    const cacheKey = `post:detail:${raw}`;
+
+    if (cacheable) {
+      const cached = await this.cache.getJSON<any>(cacheKey);
+      if (cached !== null) return cached;
+    }
+
     const isNum = /^\d+$/.test(raw);
     const qb = this.posts.createQueryBuilder('p')
       .leftJoinAndSelect('p.category', 'c')
@@ -217,6 +272,10 @@ export class PostService {
       }
     }
     const { passwordHash, ...result } = post as any;
+
+    if (cacheable && post.status === 'published' && post.visibility === 'public') {
+      await this.cache.setJSON(cacheKey, result, this.cache.ttl.medium);
+    }
     return result;
   }
 
@@ -254,6 +313,7 @@ export class PostService {
     if (!post) throw new NotFoundException('文章不存在');
     post.isTop = isTop;
     await this.posts.save(post);
+    await this.invalidatePostCaches({ id, slug: post.slug });
     return { success: true, isTop };
   }
 
@@ -264,6 +324,7 @@ export class PostService {
     post.publishedAt = new Date(publishedAt);
     post.status = 'scheduled';
     await this.posts.save(post);
+    await this.invalidatePostCaches({ id, slug: post.slug });
     return { success: true, publishedAt: post.publishedAt };
   }
 
@@ -279,6 +340,11 @@ export class PostService {
         await this.posts.save(post);
         count++;
       }
+    }
+    if (count > 0) {
+      await this.cache.delByPrefix('post:list:');
+      await this.cache.del('post:years');
+      await this.cache.del('featured:list');
     }
     return count;
   }
@@ -296,6 +362,8 @@ export class PostService {
         WHERE pt."tagId" = t.id AND p.status='published' AND p."deletedAt" IS NULL
       )
     `);
+    await this.cache.del('category:tree');
+    await this.cache.del('tag:list');
   }
 
   async search(q: string, page = 1, pageSize = 10) {

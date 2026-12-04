@@ -11,6 +11,7 @@ import { paginate } from '../../common/pagination.dto';
 import { sanitizeHtmlContent } from '../../common/content.util';
 import { AiService, ModerateResult } from '../ai/ai.service';
 import { AiAuditService } from '../ai-audit/ai-audit.service';
+import { CacheService } from '../../common/redis/cache.service';
 
 export interface CommentNode {
   id: number;
@@ -35,7 +36,21 @@ export class CommentService {
     @InjectRepository(SensitiveWord) private sensitive: Repository<SensitiveWord>,
     private ai: AiService,
     private aiAudit: AiAuditService,
+    private cache: CacheService,
   ) {}
+
+  private async invalidateComments(postId: number) {
+    await Promise.all([
+      this.cache.delByPrefix(`comment:list:${postId}:`),
+      this.cache.delByPrefix('comment:recent:'),
+    ]);
+  }
+  private async invalidateAllComments() {
+    await Promise.all([
+      this.cache.delByPrefix('comment:list:'),
+      this.cache.delByPrefix('comment:recent:'),
+    ]);
+  }
 
   private async getSetting(key: string, fallback: any) {
     const s = await this.settings.findOne({ where: { key } });
@@ -67,42 +82,48 @@ export class CommentService {
 
   /** 全站最新已审核评论（公开，供首页侧栏展示），内容截断防泄露 */
   async recent(limit = 5) {
-    const rows = await this.comments.createQueryBuilder('c')
-      .leftJoinAndSelect('c.post', 'p')
-      .leftJoinAndSelect('c.user', 'u')
-      .where('c.status = :status', { status: 'approved' })
-      .andWhere('c.deletedAt IS NULL')
-      .orderBy('c.createdAt', 'DESC')
-      .take(Math.min(Math.max(limit, 1), 20))
-      .getMany();
-    return rows.map((c) => ({
-      id: c.id,
-      postId: c.postId,
-      postTitle: c.post?.title || '',
-      postSlug: c.post?.slug || '',
-      authorName: c.user?.nickname || c.authorName || '匿名访客',
-      avatar: c.user?.avatar || null,
-      content: (c.content || '').slice(0, 80),
-      createdAt: c.createdAt,
-    }));
+    const l = Math.min(Math.max(limit, 1), 20);
+    return this.cache.getOrSet(`comment:recent:${l}`, this.cache.ttl.short, async () => {
+      const rows = await this.comments.createQueryBuilder('c')
+        .leftJoinAndSelect('c.post', 'p')
+        .leftJoinAndSelect('c.user', 'u')
+        .where('c.status = :status', { status: 'approved' })
+        .andWhere('c.deletedAt IS NULL')
+        .orderBy('c.createdAt', 'DESC')
+        .take(l)
+        .getMany();
+      return rows.map((c) => ({
+        id: c.id,
+        postId: c.postId,
+        postTitle: c.post?.title || '',
+        postSlug: c.post?.slug || '',
+        authorName: c.user?.nickname || c.authorName || '匿名访客',
+        avatar: c.user?.avatar || null,
+        content: (c.content || '').slice(0, 80),
+        createdAt: c.createdAt,
+      }));
+    });
   }
 
   async list(postId: number, page = 1, pageSize = 20, flat = false) {
-    const [list, total] = await this.comments.findAndCount({
-      where: { postId, status: 'approved' },
-      relations: ['user'],
-      order: { createdAt: 'ASC' },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
+    const key = `comment:list:${postId}:${CacheService.hash({ page, pageSize, flat })}`;
+    return this.cache.getOrSet(key, this.cache.ttl.short, async () => {
+      const [list, total] = await this.comments.findAndCount({
+        where: { postId, status: 'approved' },
+        relations: ['user'],
+        order: { createdAt: 'ASC' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      });
+      const mapped: CommentNode[] = list.map((c) => ({
+        id: c.id, postId: c.postId, parentId: c.parentId, content: c.content,
+        authorName: c.user?.nickname || c.authorName,
+        avatar: c.user?.avatar || null,
+        createdAt: c.createdAt,
+      }));
+      const data = flat ? mapped : this.buildTree(mapped);
+      return paginate(data, total, page, pageSize);
     });
-    const mapped: CommentNode[] = list.map((c) => ({
-      id: c.id, postId: c.postId, parentId: c.parentId, content: c.content,
-      authorName: c.user?.nickname || c.authorName,
-      avatar: c.user?.avatar || null,
-      createdAt: c.createdAt,
-    }));
-    const data = flat ? mapped : this.buildTree(mapped);
-    return paginate(data, total, page, pageSize);
   }
 
   async create(dto: any, user: User | undefined, ip: string, agent: string) {
@@ -139,6 +160,7 @@ export class CommentService {
       ip, agent,
     });
     const saved = await this.comments.save(comment);
+    await this.invalidateComments(Number(comment.postId));
     const mentionedUserIds: number[] = dto.mentionedUserIds?.length ? dto.mentionedUserIds : [];
     if (aiModerate) {
       // 异步审核不阻塞响应；@ 通知延迟到 AI 通过后再发，避免给被拒评论发通知
@@ -162,6 +184,7 @@ export class CommentService {
     if (!c) throw new NotFoundException('评论不存在');
     c.status = status;
     await this.comments.save(c);
+    await this.invalidateComments(c.postId);
     if (status === 'approved' && c.userId) {
       await this.notifications.save(this.notifications.create({
         userId: c.userId, type: 'comment_approved', title: '你的评论已通过审核',
@@ -173,6 +196,7 @@ export class CommentService {
 
   async batchReview(ids: number[], status: 'approved' | 'rejected') {
     await this.comments.update(ids, { status });
+    await this.invalidateAllComments();
     return { success: true, count: ids.length };
   }
 
@@ -181,6 +205,7 @@ export class CommentService {
     if (!c) throw new NotFoundException('评论不存在');
     if (!user.isAdmin && c.userId !== user.id) throw new ForbiddenException('只能删除自己的评论');
     await this.comments.softRemove(c);
+    await this.invalidateComments(c.postId);
     return { success: true };
   }
 
@@ -217,6 +242,7 @@ export class CommentService {
       } catch (e: any) {
         this.logger.warn(`AI 审核失败/超时，评论 ${comment.id} 转人工: ${e?.message}`);
         await this.comments.update(comment.id, { status: 'pending', aiStatus: 'failed' });
+        await this.invalidateComments(comment.postId);
         await this.aiAudit.record({
           targetType: 'comment', targetId: comment.id,
           authorName: comment.authorName || '', content: comment.content,
@@ -231,6 +257,7 @@ export class CommentService {
       } else {
         const reason = result?.reason || '无法判定';
         await this.comments.update(comment.id, { status: 'pending', aiStatus: 'rejected' });
+        await this.invalidateComments(comment.postId);
         this.logger.log(`AI 审核撤回评论 ${comment.id}: ${reason}`);
         await this.aiAudit.record({
           targetType: 'comment', targetId: comment.id,

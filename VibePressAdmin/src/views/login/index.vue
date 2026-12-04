@@ -7,35 +7,42 @@
         <p>站点管理后台</p>
       </div>
       <el-tabs v-if="totpEnabled" v-model="activeTab" class="login-tabs">
-        <el-tab-pane label="U 盾动态码" name="totp" />
+        <el-tab-pane label="令牌动态码" name="totp" />
         <el-tab-pane label="账号密码登录" name="password" />
       </el-tabs>
 
       <!-- TOTP 动态码登录（开启 TOTP 时优先显示） -->
-      <el-form v-show="totpEnabled && activeTab === 'totp'" ref="totpFormRef" :model="totpForm" :rules="totpRules" size="large" @submit.prevent @keyup.enter="onTotpSubmit">
-        <div class="totp-countdown">
-          <div class="countdown-label">
-            <span>动态码刷新倒计时</span>
-            <span class="countdown-num">{{ remainSeconds }}s</span>
+      <el-form v-show="totpEnabled && activeTab === 'totp'" size="large" @submit.prevent>
+        <div class="otp-field">
+          <div class="otp-meta">
+            <span class="otp-meta-hint">请输入动态码</span>
+            <span class="otp-meta-countdown" :class="{ urgent: remainSeconds <= 10 }">{{ remainSeconds }}s 后刷新</span>
           </div>
-          <div class="countdown-bar">
-            <div class="countdown-fill" :class="{ low: remainSeconds <= 10 }" :style="{ width: progressPercent + '%' }"></div>
+          <div class="otp-wrap">
+            <div class="otp-cells">
+              <div
+                v-for="i in 6"
+                :key="i"
+                class="otp-cell"
+                :class="{ active: activeOtpIndex === i - 1, urgent: remainSeconds <= 10 }"
+                @click="focusOtp"
+              >{{ otpCode[i - 1] || '' }}</div>
+            </div>
+            <input
+              ref="otpInputRef"
+              v-model="otpCode"
+              class="otp-input"
+              type="text"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              maxlength="6"
+              :readonly="totpLoading"
+              @keyup.enter="onTotpSubmit"
+            />
           </div>
+          <div v-if="totpLoading" class="otp-loading">验证中…</div>
         </div>
-        <el-form-item prop="code">
-          <el-input
-            v-model="totpForm.code"
-            placeholder="请输入 U 盾上的 6 位动态码"
-            :prefix-icon="Key"
-            maxlength="6"
-            show-word-limit
-            inputmode="numeric"
-          />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" class="submit-btn" :loading="totpLoading" @click="onTotpSubmit">动态码登录</el-button>
-        </el-form-item>
-        <div class="totp-tip">该通道仅绑定唯一超管账号，动态码每 60 秒刷新一次</div>
+        <div class="totp-tip">该通道仅绑定唯一超管账号</div>
       </el-form>
 
       <!-- 账号密码登录 -->
@@ -51,26 +58,25 @@
         </el-form-item>
       </el-form>
 
-      <div class="footer-tip">默认测试账号请查看服务端 .env.development</div>
+      <div class="footer-tip">默认测试账号请查看服务端 .env 环境变量</div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { User, Lock, Key } from '@element-plus/icons-vue'
+import { User, Lock } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/user'
 import { authApi, settingApi } from '@/api'
 
-const TOTP_PERIOD = 60
+const TOTP_PERIOD = 30
 
 const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
 const formRef = ref()
-const totpFormRef = ref()
 const loading = ref(false)
 const totpLoading = ref(false)
 const totpEnabled = ref(false)
@@ -79,7 +85,6 @@ const remainSeconds = ref(TOTP_PERIOD)
 const loginBg = ref('')
 let timer: ReturnType<typeof setInterval> | null = null
 
-const progressPercent = computed(() => (remainSeconds.value / TOTP_PERIOD) * 100)
 const loginBgStyle = computed(() =>
   loginBg.value
     ? { backgroundImage: `url(${loginBg.value})`, backgroundSize: 'cover', backgroundPosition: 'center' }
@@ -92,12 +97,17 @@ const rules = {
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
 }
 
-const totpForm = reactive({ code: '' })
-const totpRules = {
-  code: [
-    { required: true, message: '请输入 6 位动态码', trigger: 'blur' },
-    { pattern: /^\d{6}$/, message: '动态码为 6 位数字', trigger: 'blur' },
-  ],
+const otpCode = ref('')
+const otpInputRef = ref<HTMLInputElement>()
+const activeOtpIndex = computed(() => Math.min(otpCode.value.length, 5))
+watch(otpCode, (v) => {
+  const clean = v.replace(/\D/g, '').slice(0, 6)
+  if (clean !== v) otpCode.value = clean
+  if (clean.length === 6 && !totpLoading.value) onTotpSubmit()
+})
+watch(activeTab, (v) => { if (v === 'totp') focusOtp() })
+function focusOtp() {
+  nextTick(() => otpInputRef.value?.focus())
 }
 
 function updateRemain() {
@@ -147,14 +157,21 @@ async function onSubmit() {
 }
 
 async function onTotpSubmit() {
-  await totpFormRef.value?.validate()
+  if (totpLoading.value) return
+  if (otpCode.value.length !== 6) {
+    ElMessage.warning('请输入 6 位动态码')
+    focusOtp()
+    return
+  }
   totpLoading.value = true
   try {
-    await userStore.totpLogin(totpForm.code)
+    await userStore.totpLogin(otpCode.value)
     ElMessage.success('登录成功')
     router.push((route.query.redirect as string) || '/')
   } catch (e: any) {
     ElMessage.error(e?.msg || e?.response?.data?.msg || '登录失败')
+    otpCode.value = ''
+    focusOtp()
   } finally {
     totpLoading.value = false
   }
@@ -162,20 +179,96 @@ async function onTotpSubmit() {
 </script>
 
 <style scoped>
-.login-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg,#667eea 0%,#764ba2 100%); }
-.login-card { width: 400px; background: #fff; border-radius: 16px; padding: 40px; box-shadow: 0 20px 60px rgba(0,0,0,.2); }
+.login-page {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  overflow: hidden;
+}
+.login-page::before,
+.login-page::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.5;
+  z-index: 0;
+  pointer-events: none;
+}
+.login-page::before {
+  width: 420px;
+  height: 420px;
+  background: radial-gradient(circle, #a78bfa 0%, transparent 70%);
+  top: -130px;
+  left: -110px;
+}
+.login-page::after {
+  width: 480px;
+  height: 480px;
+  background: radial-gradient(circle, #60a5fa 0%, transparent 70%);
+  bottom: -170px;
+  right: -130px;
+}
+.login-card {
+  position: relative;
+  z-index: 1;
+  width: 400px;
+  padding: 40px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.48) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 20px 60px rgba(31, 38, 135, 0.35);
+}
 .brand { text-align: center; margin-bottom: 32px; }
 .brand-logo { width: 56px; height: 56px; margin: 0 auto 12px; display: block; }
-.brand h1 { margin: 0; font-size: 24px; }
-.brand p { margin: 6px 0 0; color: #9ca3af; font-size: 14px; }
+.brand h1 { margin: 0; font-size: 24px; color: #1f2937; }
+.brand p { margin: 6px 0 0; color: #6b7280; font-size: 14px; }
 .login-tabs { margin-bottom: 8px; }
 .submit-btn { width: 100%; }
-.totp-tip { text-align: center; color: #9ca3af; font-size: 12px; margin-top: -4px; }
-.totp-countdown { margin-bottom: 20px; padding: 12px 14px; background: #f5f7fa; border-radius: 10px; border: 1px solid #ebeef5; }
-.countdown-label { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 13px; color: #606266; }
-.countdown-num { font-family: 'Courier New', monospace; font-size: 15px; font-weight: 600; color: #667eea; font-variant-numeric: tabular-nums; }
-.countdown-bar { height: 6px; background: #e4e7ed; border-radius: 3px; overflow: hidden; }
-.countdown-fill { height: 100%; background: linear-gradient(90deg, #667eea, #764ba2); border-radius: 3px; transition: width 1s linear; }
-.countdown-fill.low { background: linear-gradient(90deg, #f56c6c, #e6473d); }
-.footer-tip { text-align: center; color: #9ca3af; font-size: 12px; margin-top: 8px; }
+.totp-tip { text-align: center; color: #6b7280; font-size: 12px; margin-top: 14px; }
+.otp-field { margin: 25px 0 60px; }
+.otp-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.otp-meta-hint { font-size: 13px; color: #6b7280; }
+.otp-meta-countdown { font-size: 13px; color: #667eea; font-variant-numeric: tabular-nums; transition: color 0.3s; }
+.otp-meta-countdown.urgent { color: #f56c6c; }
+.otp-wrap { position: relative; }
+.otp-cells { display: flex; gap: 10px; }
+.otp-cell {
+  flex: 1; aspect-ratio: 1 / 1;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; font-weight: 600; color: #1f2937;
+  background: rgba(255, 255, 255, 0.7);
+  border: 2px solid #d1d5db;
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.otp-cell.active { border-color: #667eea; }
+.otp-cell.active.urgent {
+  border-color: #f56c6c;
+  animation: otp-pulse 1.2s ease-in-out infinite;
+}
+@keyframes otp-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 108, 108, 0.45); }
+  50% { box-shadow: 0 0 0 6px rgba(245, 108, 108, 0); }
+}
+.otp-input {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  opacity: 0; border: none; background: transparent; cursor: text; z-index: 2;
+}
+.otp-loading { text-align: center; color: #667eea; font-size: 12px; margin-top: 8px; }
+.footer-tip { text-align: center; color: #6b7280; font-size: 12px; margin-top: 8px; }
+.login-card :deep(.el-input__wrapper) {
+  background: rgba(255, 255, 255, 0.65);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6) inset;
+  transition: box-shadow 0.2s;
+}
+.login-card :deep(.el-input__wrapper:hover) {
+  box-shadow: 0 0 0 1px var(--el-color-primary) inset;
+}
 </style>

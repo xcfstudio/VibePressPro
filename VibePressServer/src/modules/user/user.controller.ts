@@ -23,7 +23,13 @@ export class UserController {
 
   @ApiBearerAuth('access-token') @UseGuards(JwtAuthGuard) @RequirePermission('user.manage')
   @Get() @ApiOperation({ summary: '用户列表' })
-  list(@Query('page') page = 1, @Query('pageSize') pageSize = 20) { return this.users.list(page, pageSize); }
+  list(
+    @Query('page') page = 1,
+    @Query('pageSize') pageSize = 20,
+    @Query('keyword') keyword?: string,
+    @Query('sort') sort?: string,
+    @Query('order') order?: string,
+  ) { return this.users.list(Number(page) || 1, Number(pageSize) || 20, keyword, sort, order); }
 
   @ApiBearerAuth('access-token') @UseGuards(JwtAuthGuard) @RequirePermission('user.manage')
   @AuditLog({ action: '用户.创建', target: (_ctx, data) => data?.username || '' })

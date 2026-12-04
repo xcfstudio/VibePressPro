@@ -10,9 +10,9 @@
     </div>
     <el-row :gutter="16">
       <el-col :span="18">
-        <el-card>
+        <el-card class="editor-card">
           <el-input v-model="form.title" class="title-input" placeholder="请输入文章标题" maxlength="200" />
-          <div class="editor-toolbar">
+          <div class="editor-toolbar" ref="outerToolbarRef">
             <el-radio-group v-model="editorMode" size="small" @change="onSwitchMode">
               <el-radio-button label="rich">经典</el-radio-button>
               <el-radio-button label="md">Markdown</el-radio-button>
@@ -34,7 +34,7 @@
         </el-card>
       </el-col>
       <el-col :span="6">
-        <el-card>
+        <el-card class="post-setting-card">
           <template #header>发布设置</template>
           <el-form label-position="top" size="small">
             <el-form-item label="Slug（URL 标识）">
@@ -81,13 +81,19 @@
             <el-form-item label="SEO 标题">
               <div class="ai-field">
                 <el-input v-model="form.seoTitle" />
-                <el-button size="small" :loading="aiBusy.seoTitle" @click="genSeo('title')">AI 生成</el-button>
+                <div class="ai-field-btns">
+                  <el-button size="small" @click="form.seoTitle = form.title">使用主标题</el-button>
+                  <el-button size="small" :loading="aiBusy.seoTitle" @click="genSeo('title')">AI 生成</el-button>
+                </div>
               </div>
             </el-form-item>
             <el-form-item label="SEO 描述">
               <div class="ai-field">
                 <el-input v-model="form.seoDescription" type="textarea" :rows="2" />
-                <el-button size="small" :loading="aiBusy.seoDescription" @click="genSeo('description')">AI 生成</el-button>
+                <div class="ai-field-btns">
+                  <el-button size="small" @click="form.seoDescription = form.summary">使用摘要</el-button>
+                  <el-button size="small" :loading="aiBusy.seoDescription" @click="genSeo('description')">AI 生成</el-button>
+                </div>
               </div>
             </el-form-item>
           </el-form>
@@ -164,7 +170,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import RichEditor from '@/components/RichEditor.vue'
@@ -239,6 +245,54 @@ async function loadData() {
 }
 
 onMounted(() => loadData().catch((e) => ElMessage.error('加载数据失败')))
+
+const outerToolbarRef = ref<HTMLElement | null>(null)
+let outerToolbarRO: ResizeObserver | null = null
+let scrollEl: HTMLElement | null = null
+let rafId: number | null = null
+
+function findScrollParent(el: HTMLElement): HTMLElement {
+  let p: HTMLElement | null = el.parentElement
+  while (p) {
+    const { overflowY } = getComputedStyle(p)
+    if (overflowY === 'auto' || overflowY === 'scroll') return p
+    p = p.parentElement
+  }
+  return document.documentElement
+}
+function onScroll() {
+  if (rafId != null) return
+  rafId = requestAnimationFrame(() => {
+    rafId = null
+    const el = outerToolbarRef.value
+    if (!el || !scrollEl) return
+    const top = parseFloat(getComputedStyle(el).top) || 0
+    const relTop = el.getBoundingClientRect().top - scrollEl.getBoundingClientRect().top
+    el.classList.toggle('is-stuck', relTop <= top + 1)
+  })
+}
+
+onMounted(() => {
+  const el = outerToolbarRef.value
+  if (!el) return
+  const sync = () => {
+    const host = el.parentElement
+    if (host) host.style.setProperty('--vp-outer-toolbar-h', el.offsetHeight + 'px')
+  }
+  sync()
+  outerToolbarRO = new ResizeObserver(sync)
+  outerToolbarRO.observe(el)
+  scrollEl = findScrollParent(el)
+  scrollEl.addEventListener('scroll', onScroll, { passive: true })
+  window.addEventListener('resize', onScroll)
+  onScroll()
+})
+onBeforeUnmount(() => {
+  outerToolbarRO?.disconnect()
+  scrollEl?.removeEventListener('scroll', onScroll)
+  window.removeEventListener('resize', onScroll)
+  if (rafId != null) cancelAnimationFrame(rafId)
+})
 
 function pickCover(a: any) {
   form.coverAssetId = a.id
@@ -419,12 +473,34 @@ async function save(publish: boolean) {
 .title-input :deep(.el-input__inner) { font-size: 22px; height: 50px; }
 .cover-preview { margin-top: 8px; }
 .cover-preview img { max-width: 100%; max-height: 120px; border-radius: 6px; }
-.editor-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.editor-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: var(--vp-sticky-top);
+  z-index: 21;
+  background: #fff;
+  padding: 0 0 12px;
+}
+.editor-toolbar.is-stuck::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(-1 * var(--vp-sticky-top));
+  height: var(--vp-sticky-top);
+  background: #fff;
+}
 .editor-ai { display: flex; gap: 8px; }
+.post-setting-card { position: sticky; top: var(--vp-sticky-top); }
+.editor-card { overflow: visible; }
+.editor-card :deep(.el-card__body) { overflow: visible; }
 .md-editor { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; }
-.md-editor :deep(.el-textarea__inner) { font-family: inherit; line-height: 1.6; }
+.md-editor :deep(.el-textarea__inner) { font-family: inherit; line-height: 1.6; overscroll-behavior: contain; }
 .ai-field { display: flex; flex-direction: column; gap: 6px; width: 100%; }
 .ai-field .el-button { align-self: flex-start; }
+.ai-field-btns { display: flex; gap: 8px; align-self: flex-start; }
 .stream-actions { display: flex; align-items: center; gap: 10px; margin: 12px 0; flex-wrap: wrap; }
 .stream-tip { color: #9ca3af; font-size: 12px; }
 .stream-output { margin-top: 4px; }

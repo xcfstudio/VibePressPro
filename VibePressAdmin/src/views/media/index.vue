@@ -61,8 +61,35 @@ async function onUpload(e: Event) {
   catch (err) { ElMessage.error('上传失败') }
   finally { loading.value = false; input.value = '' }
 }
-function copyUrl(url: string) {
-  navigator.clipboard.writeText(url).then(() => ElMessage.success('链接已复制')).catch(() => ElMessage.info(url))
+function toAbsoluteUrl(url: string) {
+  if (!url) return ''
+  if (/^https?:\/\//i.test(url)) return url
+  const origin = window.location.origin
+  return url.startsWith('/') ? origin + url : origin + '/' + url
+}
+async function copyUrl(url: string) {
+  const full = toAbsoluteUrl(url)
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(full)
+      ElMessage.success('链接已复制')
+      return
+    }
+  } catch { /* fallthrough to legacy fallback */ }
+  try {
+    const ta = document.createElement('textarea')
+    ta.value = full
+    ta.style.position = 'fixed'
+    ta.style.top = '-9999px'
+    ta.style.opacity = '0'
+    document.body.appendChild(ta)
+    ta.select()
+    const ok = document.execCommand('copy')
+    document.body.removeChild(ta)
+    ElMessage[ok ? 'success' : 'info'](ok ? '链接已复制' : full)
+  } catch {
+    ElMessage.info(full)
+  }
 }
 function remove(a: any) { ElMessageBox.confirm(`删除资源「${a.originalName}」？`,'提示',{type:'warning'}).then(async()=>{ await assetApi.remove(a.id); ElMessage.success('删除成功'); load() }).catch(()=>{}) }
 </script>

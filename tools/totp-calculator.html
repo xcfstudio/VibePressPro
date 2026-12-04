@@ -1,253 +1,637 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>U 盾 TOTP 算号器</title>
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    min-height: 100vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-    color: #fff;
-    padding: 20px;
-  }
-  .card {
-    width: 100%;
-    max-width: 460px;
-    background: rgba(255, 255, 255, 0.05);
-    backdrop-filter: blur(20px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 20px;
-    padding: 36px 32px;
-    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.4);
-  }
-  .title {
-    text-align: center;
-    font-size: 22px;
-    font-weight: 600;
-    margin-bottom: 6px;
-    letter-spacing: 1px;
-  }
-  .subtitle {
-    text-align: center;
-    color: rgba(255, 255, 255, 0.5);
-    font-size: 13px;
-    margin-bottom: 28px;
-  }
-  .display {
-    background: #0a0a14;
-    border: 1px solid rgba(0, 255, 136, 0.25);
-    border-radius: 14px;
-    padding: 28px 20px;
-    text-align: center;
-    margin-bottom: 24px;
-    position: relative;
-    box-shadow: inset 0 0 30px rgba(0, 255, 136, 0.05);
-  }
-  .code {
-    font-family: "Courier New", monospace;
-    font-size: 52px;
-    font-weight: 700;
-    letter-spacing: 10px;
-    color: #00ff88;
-    text-shadow: 0 0 18px rgba(0, 255, 136, 0.6);
-    font-variant-numeric: tabular-nums;
-  }
-  .progress-wrap {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    height: 3px;
-    background: rgba(255, 255, 255, 0.08);
-    border-radius: 0 0 14px 14px;
-    overflow: hidden;
-  }
-  .progress-bar {
-    height: 100%;
-    background: linear-gradient(90deg, #00ff88, #00d4ff);
-    transition: width 1s linear;
-    box-shadow: 0 0 8px rgba(0, 255, 136, 0.6);
-  }
-  .countdown {
-    text-align: center;
-    font-size: 13px;
-    color: rgba(255, 255, 255, 0.5);
-    margin-bottom: 22px;
-  }
-  .countdown b { color: #00d4ff; font-weight: 600; }
-  .field { margin-bottom: 18px; }
-  .label {
-    display: block;
-    font-size: 13px;
-    color: rgba(255, 255, 255, 0.7);
-    margin-bottom: 8px;
-  }
-  .input-group { display: flex; gap: 8px; }
-  input[type="text"] {
-    flex: 1;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 10px;
-    padding: 12px 14px;
-    color: #fff;
-    font-size: 14px;
-    font-family: "Courier New", monospace;
-    outline: none;
-    transition: border-color 0.2s, box-shadow 0.2s;
-  }
-  input[type="text"]:focus {
-    border-color: #00d4ff;
-    box-shadow: 0 0 0 3px rgba(0, 212, 255, 0.15);
-  }
-  button {
-    background: linear-gradient(135deg, #667eea, #764ba2);
-    border: none;
-    border-radius: 10px;
-    padding: 12px 18px;
-    color: #fff;
-    font-size: 14px;
-    cursor: pointer;
-    transition: opacity 0.2s, transform 0.1s;
-    white-space: nowrap;
-  }
-  button:hover { opacity: 0.9; }
-  button:active { transform: scale(0.97); }
-  button.ghost {
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.15);
-  }
-  .meta {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-    margin-top: 18px;
-    padding-top: 18px;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
-  }
-  .meta-item {
-    background: rgba(255, 255, 255, 0.04);
-    border-radius: 8px;
-    padding: 10px 12px;
-  }
-  .meta-item .k { font-size: 11px; color: rgba(255, 255, 255, 0.4); margin-bottom: 4px; }
-  .meta-item .v { font-size: 14px; font-weight: 600; font-family: "Courier New", monospace; word-break: break-all; }
-  .error { color: #ff6b6b; font-size: 12px; margin-top: 6px; min-height: 16px; }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TOTP</title>
+  <style>
+    :root{
+      --bg:#050507;
+      --fg:#F5F1E8;
+      --fg-dim:rgba(245,241,232,0.5);
+      --fg-faint:rgba(245,241,232,0.26);
+      --line:rgba(245,241,232,0.08);
+      --accent:#FFB454;
+      --accent-soft:rgba(255,180,84,0.16);
+      --danger:#FF7A6B;
+      --ok:#9BE15D;
+      --mono:"SF Mono","JetBrains Mono","Roboto Mono","Cascadia Code","Courier New",monospace;
+      --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    .hidden{display:none !important}
+    html,body{height:100%}
+    body{
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      background:radial-gradient(1200px 800px at 50% -10%, #1a1c22 0%, #0b0c10 55%, #050507 100%);
+      font-family:var(--sans);
+      color:var(--fg);
+      padding:24px;
+      -webkit-font-smoothing:antialiased;
+    }
+
+    /* 屏幕（去掉外框，直接作为主体） */
+    .screen{
+      position:relative;
+      width:min(92vw,400px);
+      aspect-ratio:1/1;
+      /* border-radius:34px; */
+      /* background:radial-gradient(120% 100% at 50% 0%,#0c0c11 0%,#050507 70%); */
+      overflow:hidden;
+      /* box-shadow:
+        inset 0 0 0 1px rgba(255,255,255,0.05),
+        0 30px 60px -20px rgba(0,0,0,0.75); */
+    }
+    /* 所有内容都包在进度条矩形内部 */
+    .screen-inner{
+      position:relative;
+      z-index:2;
+      height:100%;
+      display:flex;
+      flex-direction:column;
+      padding:26px 28px 26px;
+    }
+
+    /* 顶部栏 */
+    .topbar{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      flex:0 0 auto;
+      position:relative;
+      z-index:3;
+    }
+    .brand{
+      font-size:11px;
+      letter-spacing:3px;
+      color:var(--fg-faint);
+      font-weight:600;
+    }
+    .icon-btn{
+      width:30px;height:30px;
+      display:grid;place-items:center;
+      border-radius:9px;
+      background:transparent;
+      border:1px solid transparent;
+      color:var(--fg-dim);
+      cursor:pointer;
+      transition:background .2s ease,color .2s ease,border-color .2s ease;
+    }
+    .icon-btn:hover{
+      color:var(--fg);
+      background:rgba(255,255,255,0.05);
+      border-color:var(--line);
+    }
+    .icon-btn svg{display:block}
+
+    /* 中央显示区 */
+    .stage{
+      flex:1 1 auto;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      position:relative;
+    }
+    /* 边框进度条（沿屏幕圆角） */
+    .border-svg{
+      position:absolute;
+      inset:0;
+      width:100%;
+      height:100%;
+      z-index:1;
+      pointer-events:none;
+    }
+    .border-track{
+      fill:none;
+      stroke:rgba(255,255,255,0.05);
+      stroke-width:3;
+    }
+    .border-bar{
+      fill:none;
+      stroke:var(--accent);
+      stroke-width:3;
+      stroke-linecap:round;
+      transition:stroke-dashoffset 1s linear, stroke .3s ease;
+      filter:drop-shadow(0 0 5px rgba(255,180,84,0.35));
+    }
+    .border-bar.expiring{
+      stroke:var(--danger);
+      filter:drop-shadow(0 0 6px rgba(255,122,107,0.5));
+      animation:barPulse 1s ease-in-out infinite;
+    }
+    @keyframes barPulse{
+      0%,100%{opacity:1}
+      50%{opacity:.45}
+    }
+    /* 数字背后的柔光 */
+    .glow{
+      position:absolute;
+      width:62%;
+      height:62%;
+      border-radius:50%;
+      background:radial-gradient(circle, rgba(255,180,84,0.10) 0%, rgba(255,180,84,0.03) 45%, transparent 70%);
+      z-index:1;
+      pointer-events:none;
+    }
+
+    .code{
+      /* font-family:var(--mono); */
+      font-size:clamp(42px,18vw,82px);
+      font-weight:bolder;
+      letter-spacing:0;
+      color:var(--fg);
+      font-variant-numeric:tabular-nums;
+      text-align:center;
+      user-select:none;
+      position:relative;
+      z-index:2;
+      line-height:1;
+    }
+    .code.pop{animation:codeIn .22s ease-out}
+    @keyframes codeIn{
+      from{opacity:0;transform:translateY(6px) scale(.97)}
+      to{opacity:1;transform:none}
+    }
+
+    /* 空状态 */
+    .empty{
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      gap:10px;
+      text-align:center;
+      z-index:2;
+      padding:0 10px;
+    }
+    .empty-icon{
+      width:40px;height:40px;
+      border-radius:50%;
+      border:1px dashed var(--fg-faint);
+      display:grid;place-items:center;
+      color:var(--fg-dim);
+      margin-bottom:2px;
+    }
+    .empty-title{
+      font-size:15px;
+      color:var(--fg);
+      font-weight:600;
+    }
+    .empty-desc{
+      font-size:12px;
+      color:var(--fg-dim);
+      max-width:220px;
+      line-height:1.55;
+    }
+    .empty-btn{
+      margin-top:8px;
+      padding:8px 20px;
+      border-radius:10px;
+      background:var(--accent);
+      color:#1a1206;
+      border:none;
+      font-size:13px;
+      font-weight:600;
+      cursor:pointer;
+      transition:opacity .15s ease, transform .1s ease;
+    }
+    .empty-btn:hover{opacity:.92}
+    .empty-btn:active{transform:scale(.97)}
+
+    /* 底部 */
+    .bottom{
+      flex:0 0 auto;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap:8px;
+      position:relative;
+      z-index:3;
+    }
+    .dot{
+      width:6px;height:6px;border-radius:50%;
+      background:var(--accent);
+      box-shadow:0 0 6px rgba(255,180,84,0.6);
+      transition:background .3s ease, box-shadow .3s ease;
+    }
+    .dot.expiring{
+      background:var(--danger);
+      box-shadow:0 0 6px rgba(255,122,107,0.6);
+    }
+    .remain{
+      font-family:var(--mono);
+      font-size:13px;
+      color:var(--fg-dim);
+      font-variant-numeric:tabular-nums;
+    }
+    .remain b{
+      color:var(--fg);
+      font-weight:600;
+      font-size:14px;
+    }
+
+    /* 模态框 */
+    .modal-mask{
+      position:fixed;inset:0;
+      background:rgba(0,0,0,0.6);
+      backdrop-filter:blur(6px);
+      display:flex;align-items:center;justify-content:center;
+      z-index:50;
+      opacity:0;pointer-events:none;
+      transition:opacity .22s ease;
+      padding:16px;
+    }
+    .modal-mask.open{opacity:1;pointer-events:auto}
+    .modal-box{
+      width:100%;
+      max-width:380px;
+      background:rgba(16,17,21,0.96);
+      border:1px solid var(--line);
+      border-radius:18px;
+      padding:22px;
+      transform:translateY(8px) scale(.97);
+      transition:transform .22s ease;
+      box-shadow:0 24px 60px rgba(0,0,0,0.6);
+    }
+    .modal-mask.open .modal-box{transform:none}
+    .modal-title{
+      font-size:15px;
+      font-weight:600;
+      margin-bottom:8px;
+      color:var(--fg);
+    }
+    .modal-status{
+      display:flex;
+      align-items:center;
+      gap:6px;
+      font-size:11px;
+      margin-bottom:12px;
+      color:var(--fg-faint);
+    }
+    .modal-status .sdot{
+      width:6px;height:6px;border-radius:50%;
+      background:var(--fg-faint);
+    }
+    .modal-status.on{color:var(--fg-dim)}
+    .modal-status.on .sdot{
+      background:var(--ok);
+      box-shadow:0 0 6px rgba(155,225,93,0.6);
+    }
+    .modal-input{
+      width:100%;
+      background:rgba(255,255,255,0.04);
+      border:1px solid var(--line);
+      border-radius:10px;
+      padding:12px 14px;
+      color:var(--fg);
+      font-size:13px;
+      font-family:var(--mono);
+      outline:none;
+      transition:border-color .2s ease, box-shadow .2s ease;
+    }
+    .modal-input:focus{
+      border-color:var(--accent);
+      box-shadow:0 0 0 3px var(--accent-soft);
+    }
+    .modal-error{
+      margin-top:8px;
+      font-size:11px;
+      color:var(--danger);
+      min-height:14px;
+    }
+    .modal-buttons{
+      display:flex;gap:10px;justify-content:flex-end;
+      margin-top:16px;
+    }
+    .modal-buttons button{
+      padding:9px 16px;
+      border-radius:9px;
+      font-size:13px;
+      font-weight:600;
+      cursor:pointer;
+      border:1px solid transparent;
+      transition:opacity .15s ease, transform .1s ease, background .2s ease;
+    }
+    .modal-buttons button:active{transform:scale(.97)}
+    .btn-cancel{
+      background:transparent;
+      color:var(--fg-dim);
+      border-color:var(--line) !important;
+    }
+    .btn-cancel:hover{color:var(--fg);background:rgba(255,255,255,0.04)}
+    .btn-clear{
+      background:transparent;
+      color:var(--danger);
+      margin-right:auto;
+      padding:9px 10px;
+      font-size:12px;
+    }
+    .btn-clear:hover{background:rgba(255,122,107,0.1)}
+    .btn-save{
+      background:var(--accent);
+      color:#1a1206;
+    }
+    .btn-save:hover{opacity:.92}
+  </style>
 </head>
 <body>
-  <div class="card">
-    <div class="title">U 盾 TOTP 算号器</div>
-    <div class="subtitle">6 位动态码 · 每 60 秒刷新 · 与外置 U 盾算法一致</div>
+  <div class="screen" role="application" aria-label="TOTP 令牌">
+    <svg class="border-svg" id="borderSvg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <rect class="border-track" x="2.5" y="2.5" width="95" height="95" rx="13" pathLength="100"/>
+      <rect class="border-bar" id="borderBar" x="2.5" y="2.5" width="95" height="95" rx="13" pathLength="100" transform="rotate(90 50 50)"/>
+    </svg>
 
-    <div class="display">
-      <div class="code" id="code">------</div>
-      <div class="progress-wrap"><div class="progress-bar" id="progress"></div></div>
-    </div>
-    <div class="countdown">距下次刷新 <b id="remain">60</b> 秒</div>
-
-    <div class="field">
-      <label class="label" for="secret">TOTP 密钥（Base32）</label>
-      <div class="input-group">
-        <input type="text" id="secret" placeholder="输入或粘贴 Base32 密钥" autocomplete="off" spellcheck="false" />
-        <button class="ghost" id="copyBtn">复制</button>
+    <div class="screen-inner">
+      <div class="topbar">
+        <span class="brand">TOTP</span>
+        <button class="icon-btn" id="setKeyBtn" aria-label="设置密钥" title="设置密钥">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
       </div>
-      <div class="error" id="err"></div>
-    </div>
 
-    <div class="meta">
-      <div class="meta-item"><div class="k">算法</div><div class="v">HMAC-SHA1</div></div>
-      <div class="meta-item"><div class="k">周期</div><div class="v">60s</div></div>
-      <div class="meta-item"><div class="k">位数</div><div class="v">6 位</div></div>
-      <div class="meta-item"><div class="k">当前时间片</div><div class="v" id="counter">-</div></div>
+      <div class="stage">
+        <div class="glow" id="glow"></div>
+
+        <div class="code hidden" id="code">------</div>
+
+        <div class="empty hidden" id="emptyState">
+          <div class="empty-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </div>
+          <div class="empty-title">未配置密钥</div>
+          <div class="empty-desc">输入 Base32 密钥以生成动态验证码</div>
+          <button class="empty-btn" id="emptySetupBtn">设置密钥</button>
+        </div>
+      </div>
+
+      <div class="bottom">
+        <span class="dot" id="statusDot"></span>
+        <span class="remain">距下次刷新 <b id="remain">30</b>s</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-mask" id="modalMask">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-label="设置密钥">
+      <div class="modal-title">设置 TOTP Base32 密钥</div>
+      <div class="modal-status" id="keyStatus"><span class="sdot"></span><span class="stext">未配置密钥</span></div>
+      <input class="modal-input" id="keyInput" placeholder="粘贴 Base32 密钥（留空则不修改）" autocomplete="new-password" name="totp_secret" spellcheck="false"/>
+      <div class="modal-error" id="keyError"></div>
+      <div class="modal-buttons">
+        <button class="btn-clear" id="btnClear" type="button">清除</button>
+        <button class="btn-cancel" id="btnCancel">取消</button>
+        <button class="btn-save" id="btnSave">保存</button>
+      </div>
     </div>
   </div>
 
 <script>
-(function () {
-  const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  function base32Decode(str) {
-    const clean = (str || '').toUpperCase().replace(/[^A-Z2-7]/g, '');
-    if (clean.length === 0) return new Uint8Array(0);
-    let bits = '';
-    for (const ch of clean) {
-      const idx = BASE32.indexOf(ch);
-      if (idx < 0) throw new Error('密钥含非法字符，仅支持 Base32（A-Z, 2-7）');
-      bits += idx.toString(2).padStart(5, '0');
+  (function(){
+    const BASE32='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    const STORAGE_KEY="totp_secret";
+    const PERIOD=30;
+
+    function base32Decode(str){
+      const clean=(str||'').toUpperCase().replace(/[^A-Z2-7]/g,'');
+      if(clean.length===0) return new Uint8Array(0);
+      let bits='';
+      for(const ch of clean){
+        const idx=BASE32.indexOf(ch);
+        if(idx<0) throw new Error('非法Base32字符');
+        bits+=idx.toString(2).padStart(5,'0');
+      }
+      const bytes=[];
+      for(let i=0;i+8<=bits.length;i+=8){
+        bytes.push(parseInt(bits.slice(i,i+8),2));
+      }
+      return new Uint8Array(bytes);
     }
-    const bytes = [];
-    for (let i = 0; i + 8 <= bits.length; i += 8) bytes.push(parseInt(bits.slice(i, i + 8), 2));
-    return new Uint8Array(bytes);
-  }
-  function hotp(keyBytes, counter) {
-    const buf = new ArrayBuffer(8);
-    const view = new DataView(buf);
-    view.setUint32(0, Math.floor(counter / 0x100000000));
-    view.setUint32(4, counter >>> 0);
-    return crypto.subtle
-      .importKey('raw', keyBytes, { name: 'HMAC', hash: 'SHA-1' }, false, ['sign'])
-      .then(key => crypto.subtle.sign('HMAC', key, buf))
-      .then(sig => {
-        const hmac = new Uint8Array(sig);
-        const offset = hmac[hmac.length - 1] & 0x0f;
-        const bin =
-          ((hmac[offset] & 0x7f) << 24) |
-          ((hmac[offset + 1] & 0xff) << 16) |
-          ((hmac[offset + 2] & 0xff) << 8) |
-          (hmac[offset + 3] & 0xff);
-        return String(bin % 1000000).padStart(6, '0');
-      });
-  }
+    // 纯 JS 实现 SHA-1（不依赖 crypto.subtle，非安全上下文也可用）
+    function sha1(bytes){
+      const ml=bytes.length*8;
+      const padLen=(56-(bytes.length+1)%64+64)%64;
+      const total=bytes.length+1+padLen+8;
+      const buf=new Uint8Array(total);
+      buf.set(bytes,0);
+      buf[bytes.length]=0x80;
+      const dv=new DataView(buf.buffer);
+      dv.setUint32(total-8,Math.floor(ml/0x100000000));
+      dv.setUint32(total-4,ml>>>0);
 
-  const codeEl = document.getElementById('code');
-  const remainEl = document.getElementById('remain');
-  const progressEl = document.getElementById('progress');
-  const counterEl = document.getElementById('counter');
-  const secretEl = document.getElementById('secret');
-  const errEl = document.getElementById('err');
-  const copyBtn = document.getElementById('copyBtn');
-  const PERIOD = 60;
-
-  async function tick() {
-    const secret = secretEl.value.trim();
-    const now = Math.floor(Date.now() / 1000);
-    const counter = Math.floor(now / PERIOD);
-    const remain = PERIOD - (now % PERIOD);
-    counterEl.textContent = counter;
-    remainEl.textContent = remain;
-    progressEl.style.width = (remain / PERIOD * 100) + '%';
-    if (!secret) { codeEl.textContent = '------'; errEl.textContent = ''; return; }
-    try {
-      const keyBytes = base32Decode(secret);
-      if (keyBytes.length === 0) { codeEl.textContent = '------'; return; }
-      const code = await hotp(keyBytes, counter);
-      codeEl.textContent = code;
-      errEl.textContent = '';
-    } catch (e) {
-      codeEl.textContent = '------';
-      errEl.textContent = e.message || '密钥无效';
+      let h0=0x67452301,h1=0xEFCDAB89,h2=0x98BADCFE,h3=0x10325476,h4=0xC3D2E1F0;
+      const w=new Uint32Array(80);
+      for(let off=0;off<total;off+=64){
+        for(let i=0;i<16;i++) w[i]=dv.getUint32(off+i*4);
+        for(let i=16;i<80;i++){
+          const x=w[i-3]^w[i-8]^w[i-14]^w[i-16];
+          w[i]=((x<<1)|(x>>>31))>>>0;
+        }
+        let a=h0,b=h1,c=h2,d=h3,e=h4;
+        for(let i=0;i<80;i++){
+          let f,k;
+          if(i<20){f=(b&c)|(~b&d);k=0x5A827999}
+          else if(i<40){f=b^c^d;k=0x6ED9EBA1}
+          else if(i<60){f=(b&c)|(b&d)|(c&d);k=0x8F1BBCDC}
+          else{f=b^c^d;k=0xCA62C1D6}
+          const temp=((((a<<5)|(a>>>27))+f+e+k+w[i])>>>0);
+          e=d;d=c;c=((b<<30)|(b>>>2))>>>0;b=a;a=temp;
+        }
+        h0=(h0+a)>>>0;h1=(h1+b)>>>0;h2=(h2+c)>>>0;h3=(h3+d)>>>0;h4=(h4+e)>>>0;
+      }
+      const out=new Uint8Array(20);
+      const odv=new DataView(out.buffer);
+      odv.setUint32(0,h0);odv.setUint32(4,h1);odv.setUint32(8,h2);odv.setUint32(12,h3);odv.setUint32(16,h4);
+      return out;
     }
-  }
+    // 纯 JS 实现 HMAC-SHA1
+    function hmacSha1(keyBytes,messageBytes){
+      const blockSize=64;
+      let key=keyBytes;
+      if(key.length>blockSize) key=sha1(key);
+      const padded=new Uint8Array(blockSize);
+      padded.set(key);
+      const oKeyPad=new Uint8Array(blockSize);
+      const iKeyPad=new Uint8Array(blockSize);
+      for(let i=0;i<blockSize;i++){
+        oKeyPad[i]=padded[i]^0x5c;
+        iKeyPad[i]=padded[i]^0x36;
+      }
+      const inner=new Uint8Array(iKeyPad.length+messageBytes.length);
+      inner.set(iKeyPad,0);
+      inner.set(messageBytes,iKeyPad.length);
+      const innerHash=sha1(inner);
+      const outer=new Uint8Array(oKeyPad.length+innerHash.length);
+      outer.set(oKeyPad,0);
+      outer.set(innerHash,oKeyPad.length);
+      return sha1(outer);
+    }
+    function hotp(keyBytes,counter){
+      const buf=new ArrayBuffer(8);
+      const view=new DataView(buf);
+      view.setUint32(0,Math.floor(counter/0x100000000));
+      view.setUint32(4,counter>>>0);
+      const hmac=hmacSha1(keyBytes,new Uint8Array(buf));
+      const offset=hmac[hmac.length-1]&0x0f;
+      const bin=
+        ((hmac[offset]&0x7f)<<24)|
+        ((hmac[offset+1]&0xff)<<16)|
+        ((hmac[offset+2]&0xff)<<8)|
+        (hmac[offset+3]&0xff);
+      return String(bin%1000000).padStart(6,'0');
+    }
 
-  secretEl.addEventListener('input', tick);
-  setInterval(tick, 1000);
-  copyBtn.addEventListener('click', async () => {
-    const code = codeEl.textContent;
-    if (!code || code === '------') return;
-    try {
-      await navigator.clipboard.writeText(code);
-      const old = copyBtn.textContent;
-      copyBtn.textContent = '已复制';
-      setTimeout(() => (copyBtn.textContent = old), 1200);
-    } catch {}
-  });
-  tick();
-})();
+    const codeEl=document.getElementById('code');
+    const remainEl=document.getElementById('remain');
+    const borderBar=document.getElementById('borderBar');
+    const borderSvg=document.getElementById('borderSvg');
+    const glow=document.getElementById('glow');
+    const setKeyBtn=document.getElementById('setKeyBtn');
+    const emptyState=document.getElementById('emptyState');
+    const emptySetupBtn=document.getElementById('emptySetupBtn');
+    const statusDot=document.getElementById('statusDot');
+
+    const modalMask=document.getElementById('modalMask');
+    const keyInput=document.getElementById('keyInput');
+    const keyError=document.getElementById('keyError');
+    const keyStatus=document.getElementById('keyStatus');
+    const btnCancel=document.getElementById('btnCancel');
+    const btnSave=document.getElementById('btnSave');
+    const btnClear=document.getElementById('btnClear');
+
+    borderBar.style.strokeDasharray='100';
+    borderBar.style.strokeDashoffset='0';
+
+    function getSecret(){return localStorage.getItem(STORAGE_KEY)||''}
+    function setSecret(val){localStorage.setItem(STORAGE_KEY,val.trim())}
+    function clearSecret(){localStorage.removeItem(STORAGE_KEY)}
+
+    // 仅展示是否已配置，绝不泄露密钥内容
+    function refreshKeyStatus(){
+      const has=!!getSecret();
+      keyStatus.classList.toggle('on',has);
+      keyStatus.querySelector('.stext').textContent=has?'已配置密钥':'未配置密钥';
+      btnClear.style.display=has?'':'none';
+    }
+
+    let lastRemain=PERIOD;
+    let lastCode='';
+
+    function setBorder(remain,animated){
+      const offset=100*(1-remain/PERIOD);
+      if(!animated){
+        borderBar.style.transition='none';
+        borderBar.style.strokeDashoffset=offset;
+        void borderBar.getBoundingClientRect();
+        borderBar.style.transition='';
+      }else{
+        borderBar.style.strokeDashoffset=offset;
+      }
+      const expiring=remain<=10;
+      borderBar.classList.toggle('expiring',expiring);
+      statusDot.classList.toggle('expiring',expiring);
+    }
+
+    function showCode(c){
+      if(c===lastCode) return;
+      lastCode=c;
+      codeEl.textContent=c;
+      codeEl.classList.remove('pop');
+      void codeEl.offsetWidth;
+      codeEl.classList.add('pop');
+    }
+
+    function showCodeView(){
+      emptyState.classList.add('hidden');
+      codeEl.classList.remove('hidden');
+      borderSvg.classList.remove('hidden');
+      glow.classList.remove('hidden');
+    }
+    function showEmptyView(){
+      codeEl.classList.add('hidden');
+      emptyState.classList.remove('hidden');
+      borderSvg.classList.add('hidden');
+      glow.classList.add('hidden');
+      lastCode='';
+      codeEl.textContent='------';
+    }
+
+    async function tick(){
+      const secret=getSecret();
+      const now=Math.floor(Date.now()/1000);
+      const counter=Math.floor(now/PERIOD);
+      const remain=PERIOD-(now%PERIOD);
+
+      remainEl.textContent=remain;
+      const animated=lastRemain>remain;
+      setBorder(remain,animated);
+      lastRemain=remain;
+
+      if(!secret){showEmptyView();return}
+      try{
+        const keyBytes=base32Decode(secret);
+        if(keyBytes.length===0){showEmptyView();return}
+        showCodeView();
+        const code=await hotp(keyBytes,counter);
+        showCode(code);
+      }catch(e){
+        showEmptyView();
+      }
+    }
+
+    function openModal(){
+      // 安全：绝不把已存密钥回填到输入框，避免明文泄露
+      keyInput.value='';
+      keyError.textContent='';
+      refreshKeyStatus();
+      modalMask.classList.add('open');
+      requestAnimationFrame(()=>keyInput.focus());
+    }
+    function closeModal(){modalMask.classList.remove('open')}
+
+    function validate(val){
+      const clean=(val||'').toUpperCase().replace(/[^A-Z2-7]/g,'');
+      if(!clean){keyError.textContent='';return true}
+      if(clean.length<8){
+        keyError.textContent='密钥长度过短，请检查后重试';
+        return false;
+      }
+      try{base32Decode(clean);keyError.textContent='';return true}
+      catch(e){keyError.textContent='包含非法字符（仅支持 A-Z 与 2-7）';return false}
+    }
+
+    function saveKey(){
+      const val=keyInput.value;
+      // 留空保存视为"不修改"，防止误操作清空已有密钥
+      if(!val.trim()){closeModal();return}
+      if(!validate(val)) return;
+      setSecret(val);
+      closeModal();
+      tick();
+    }
+
+    function clearKey(){
+      clearSecret();
+      closeModal();
+      tick();
+    }
+
+    keyInput.addEventListener('input',()=>validate(keyInput.value));
+    setKeyBtn.addEventListener('click',openModal);
+    emptySetupBtn.addEventListener('click',openModal);
+    btnCancel.addEventListener('click',closeModal);
+    btnSave.addEventListener('click',saveKey);
+    btnClear.addEventListener('click',clearKey);
+    modalMask.addEventListener('click',e=>{if(e.target===modalMask)closeModal()});
+    keyInput.addEventListener('keydown',e=>{
+      if(e.key==='Enter') saveKey();
+      if(e.key==='Escape') closeModal();
+    });
+
+    setInterval(tick,1000);
+    tick();
+  })();
 </script>
 </body>
 </html>

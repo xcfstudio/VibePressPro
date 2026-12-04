@@ -49,7 +49,7 @@ export class AuthService {
     if (!secret) throw new UnauthorizedException('TOTP 密钥未配置');
     if (!/^\d{6}$/.test(code)) throw new BadRequestException('动态码为 6 位数字');
     const window = this.config.totp.timeToleranceMinutes;
-    const ok = verifyTotp(code, secret, { digits: 6, step: 60, window });
+    const ok = verifyTotp(code, secret, { digits: 6, step: 30, window });
     if (!ok) throw new UnauthorizedException('动态码错误或已过期');
 
     const boundUserId = await this.settings.get('security.totpUserId', null);

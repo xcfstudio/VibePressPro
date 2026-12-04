@@ -10,6 +10,17 @@
               <el-col :span="12"><el-form-item label="站点 URL"><el-input v-model="values['site.url']" /></el-form-item></el-col>
               <el-col :span="24"><el-form-item label="站点描述"><el-input v-model="values['site.description']" type="textarea" :rows="2" /></el-form-item></el-col>
               <el-col :span="24"><el-form-item label="备案信息"><el-input v-model="values['site.icp']" /></el-form-item></el-col>
+              <el-col :span="24">
+                <el-form-item label="自定义 Head 标签（HTML）">
+                  <el-input
+                    v-model="values['site.headExtra']"
+                    type="textarea"
+                    :rows="5"
+                    placeholder='如：<meta name="baidu-site-verification" content="codeva-xxxx" />'
+                  />
+                  <div class="form-tip">自定义注入到访客端页面 <code>&lt;head&gt;</code> 中的 HTML 标签，主要用于百度 / Google / Bing 等站点验证，也可放置统计脚本等。支持 <code>meta</code>、<code>link</code>、<code>script</code>、<code>style</code>、<code>noscript</code> 标签；保存后刷新访客端页面生效。</div>
+                </el-form-item>
+              </el-col>
             </el-row>
           </el-form>
         </el-tab-pane>
@@ -39,7 +50,7 @@
           <el-form label-position="top">
             <el-form-item label="启用超管 TOTP 动态码登录">
               <el-switch v-model="values['security.totpEnabled']" />
-              <div class="form-tip">开启后，登录页将出现 U 盾动态码登录入口，仅绑定的超管账号可使用</div>
+              <div class="form-tip">开启后，登录页将出现令牌动态码登录入口，仅绑定的超管账号可使用</div>
             </el-form-item>
             <el-form-item label="TOTP 密钥（Secret）">
               <div class="secret-row">
@@ -52,8 +63,29 @@
                 <el-button @click="showSecret = !showSecret">{{ showSecret ? '隐藏' : '显示' }}</el-button>
                 <el-button type="primary" :loading="generating" @click="onGenerateSecret">生成密钥</el-button>
               </div>
-              <div class="form-tip">此密钥需烧录至外置 U 盾，生成后请妥善保管并及时下发烧录</div>
+              <div class="form-tip">此密钥为 TOTP 根密钥：可扫码绑定到验证器 App，也可烧录至外置 U 盾，两者参数一致（30s / 6位 / SHA1）。生成后请妥善保管。</div>
+              <div class="qr-toggle-row"><el-button link type="primary" @click="toggleQr">{{ showQr ? '收起二维码' : '显示绑定二维码' }}</el-button></div>
             </el-form-item>
+            <div v-if="showQr" class="totp-bind-block">
+              <el-alert type="warning" :closable="false" show-icon class="totp-warn" title="安全提醒：此二维码等同于登录密钥，请勿外传、截图或被附近摄像头拍摄；绑定完成后建议立即收起。" />
+              <div class="totp-bind-row">
+                <div class="totp-qr-box">
+                  <img v-if="qrDataUrl" :src="qrDataUrl" alt="TOTP 二维码" class="totp-qr-img" />
+                  <el-empty v-else description="请先生成或输入密钥" :image-size="72" />
+                </div>
+                <div class="totp-bind-info">
+                  <el-form-item label="账号标签（account）" style="margin-bottom:10px">
+                    <el-input v-model="account" placeholder="验证器 App 中显示的账号名，默认当前登录用户" clearable />
+                  </el-form-item>
+                  <div class="totp-param">周期 30s · 6 位 · SHA1</div>
+                  <div class="totp-url">
+                    <span class="totp-url-text">{{ qrUrl || '—' }}</span>
+                    <el-button link type="primary" @click="copyOtpUrl" :disabled="!qrUrl">复制</el-button>
+                  </div>
+                  <div class="form-tip">用 Google / Microsoft Authenticator 等验证器 App 扫码即可绑定；扫码后请点击顶部「保存配置」使密钥生效。</div>
+                </div>
+              </div>
+            </div>
             <el-form-item label="绑定超管用户 ID">
               <el-input-number v-model="values['security.totpUserId']" :min="0" controls-position="right" style="width: 100%" />
               <div class="form-tip">填 0 表示自动绑定角色为「超级管理员」的首个账号；指定 ID 则仅该账号可使用 TOTP 登录</div>
@@ -239,12 +271,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import QRCode from 'qrcode'
 import { settingApi, authApi, taxonomyApi, miscApi, aiApi } from '@/api'
+import { useUserStore } from '@/stores/user'
 import AssetPicker from '@/components/AssetPicker.vue'
 
+const userStore = useUserStore()
 const settings = ref<any[]>([])
 const values = reactive<any>({})
 const jsonText = reactive<Record<string, string>>({})
@@ -253,6 +288,36 @@ const loading = ref(false)
 const saving = ref(false)
 const showSecret = ref(false)
 const generating = ref(false)
+
+const TOTP_PARAMS = { period: 30, digits: 6, algorithm: 'SHA1' } as const
+const account = ref('')
+const showQr = ref(false)
+const qrDataUrl = ref('')
+const qrUrl = computed(() => {
+  const secret = String(values['security.totpSecret'] || '').trim()
+  if (!secret) return ''
+  const issuer = String(values['site.name'] || '').trim() || 'VibePressPro'
+  const acc = String(account.value || '').trim()
+  const label = `${encodeURIComponent(issuer)}:${encodeURIComponent(acc)}`
+  return `otpauth://totp/${label}?secret=${encodeURIComponent(secret)}&issuer=${encodeURIComponent(issuer)}&period=${TOTP_PARAMS.period}&digits=${TOTP_PARAMS.digits}&algorithm=${TOTP_PARAMS.algorithm}`
+})
+async function renderQr() {
+  if (!showQr.value) { qrDataUrl.value = ''; return }
+  const url = qrUrl.value
+  if (!url) { qrDataUrl.value = ''; return }
+  try { qrDataUrl.value = await QRCode.toDataURL(url, { width: 200, margin: 2 }) }
+  catch { qrDataUrl.value = '' }
+}
+watch(qrUrl, renderQr, { immediate: true })
+function toggleQr() {
+  showQr.value = !showQr.value
+  if (showQr.value) renderQr(); else qrDataUrl.value = ''
+}
+async function copyOtpUrl() {
+  if (!qrUrl.value) return
+  try { await navigator.clipboard.writeText(qrUrl.value); ElMessage.success('链接已复制') }
+  catch { ElMessage.error('复制失败，请手动选择文本复制') }
+}
 
 function deepClone(v: any) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)) }
 function stableStringify(v: any): string {
@@ -391,6 +456,7 @@ async function load() {
     if (values['site.themeDefault'] == null) values['site.themeDefault'] = 'system'
     if (values['site.themeColor'] == null) values['site.themeColor'] = DEFAULT_THEME_COLOR
     if (values['admin.loginBg'] == null) values['admin.loginBg'] = ''
+    if (values['site.headExtra'] == null) values['site.headExtra'] = ''
     if (!Array.isArray(values['site.navMenu'])) values['site.navMenu'] = []
     PROMPT_FIELDS.forEach(p => { if (!(p.key in aiPrompts)) aiPrompts[p.key] = '' })
     const storedPrompts = values['ai.prompts']
@@ -406,6 +472,8 @@ async function load() {
     }
     try { catList.value = flattenCats(await taxonomyApi.categories() as any) } catch { catList.value = [] }
     try { pageList.value = (await miscApi.pages() as any) || [] } catch { pageList.value = [] }
+    if (!userStore.userInfo) { try { await userStore.fetchUserInfo() } catch { /* ignore */ } }
+    if (!account.value) account.value = userStore.userInfo?.username || ''
     original.value = deepClone(values)
   } finally { loading.value = false }
 }
@@ -484,4 +552,14 @@ async function save() {
 .prompt-key { color: #9ca3af; font-weight: 400; font-size: 12px; }
 .login-bg-preview { width: 88px; height: 50px; border-radius: 6px; overflow: hidden; border: 1px solid #e4e7ed; flex-shrink: 0; background: #f5f7fa; }
 .login-bg-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.totp-bind-block { margin: 4px 0 18px; padding: 16px; background: #f5f7fa; border: 1px solid #ebeef5; border-radius: 10px; }
+.totp-bind-row { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+.totp-qr-box { width: 160px; height: 160px; flex-shrink: 0; background: #fff; border: 1px solid #e4e7ed; border-radius: 8px; display: flex; align-items: center; justify-content: center; padding: 10px; }
+.totp-qr-img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.totp-bind-info { flex: 1; min-width: 220px; }
+.totp-param { font-size: 13px; color: #6b7280; margin-bottom: 10px; font-family: 'Courier New', monospace; }
+.totp-url { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.totp-url-text { font-size: 12px; color: #6b7280; word-break: break-all; flex: 1; font-family: monospace; }
+.qr-toggle-row { margin-top: 6px; }
+.totp-warn { margin-bottom: 14px; }
 </style>

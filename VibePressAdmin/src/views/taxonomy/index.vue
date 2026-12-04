@@ -3,7 +3,7 @@
     <el-row :gutter="16">
       <el-col :span="12">
         <el-card>
-          <template #header><div class="page-header"><h2>分类管理</h2><el-button type="primary" size="small" @click="addCategory">新增</el-button></div></template>
+          <template #header><div class="page-header"><h2>分类管理</h2><el-button type="primary" @click="addCategory">新增</el-button></div></template>
           <el-table :data="categories" row-key="id" default-expand-all>
             <el-table-column prop="name" label="名称" />
             <el-table-column prop="slug" label="Slug" />
@@ -19,7 +19,7 @@
       </el-col>
       <el-col :span="12">
         <el-card>
-          <template #header><div class="page-header"><h2>标签管理</h2><el-button type="primary" size="small" @click="addTag">新增</el-button></div></template>
+          <template #header><div class="page-header"><h2>标签管理</h2><el-button type="primary" @click="addTag">新增</el-button></div></template>
           <el-table :data="tags">
             <el-table-column prop="name" label="名称" />
             <el-table-column prop="slug" label="Slug" />

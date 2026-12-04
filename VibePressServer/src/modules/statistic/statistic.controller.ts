@@ -12,7 +12,13 @@ export class StatisticController {
   @Public() @Post('post/:id/view')
   @ApiOperation({ summary: '上报文章阅读' })
   view(@Param('id') id: number, @Req() req: Request) {
-    return this.stats.recordView(id, req.ip || '', req.headers['user-agent'] || '', null);
+    return this.stats.recordView(id, req.ip || '', req.headers['user-agent'] || '', (req as any).optionalUser?.id ?? null);
+  }
+
+  @Public() @Post('page/view')
+  @ApiOperation({ summary: '上报页面访问（首页/列表页等非文章页）' })
+  pageView(@Body() body: { path?: string }, @Req() req: Request) {
+    return this.stats.recordPageView(body?.path || '/', req.ip || '', req.headers['user-agent'] || '', (req as any).optionalUser?.id ?? null);
   }
 
   @Public() @Get('post/:id')
@@ -28,13 +34,27 @@ export class StatisticController {
   overview() { return this.stats.siteOverview(); }
 
   @ApiBearerAuth('access-token') @UseGuards(JwtAuthGuard) @RequirePermission('stat.read')
+  @Get('site/trend') @ApiOperation({ summary: '站点访问趋势（近 N 天 PV/UV）' })
+  trend(@Query('days') days: string) { return this.stats.siteTrend(Number(days) || 7); }
+
+  @ApiBearerAuth('access-token') @UseGuards(JwtAuthGuard) @RequirePermission('stat.read')
   @Get('log') @ApiOperation({ summary: '访问日志' })
-  logs(@Query('page') page = 1, @Query('pageSize') pageSize = 20) { return this.stats.logList(page, pageSize); }
+  logs(@Query() q: any) {
+    return this.stats.logList({
+      path: q.path, ip: q.ip, userId: q.userId, postId: q.postId,
+      startDate: q.startDate, endDate: q.endDate, page: q.page, pageSize: q.pageSize,
+    });
+  }
 
   @ApiBearerAuth('access-token') @UseGuards(JwtAuthGuard) @RequirePermission('stat.read')
   @SkipResponse()
   @Get('log/export') @ApiOperation({ summary: '导出访问日志（CSV）' })
-  exportLogs(@Res() res: Response) { return this.stats.exportLogsCsv(res); }
+  exportLogs(@Query() q: any, @Res() res: Response) {
+    return this.stats.exportLogsCsv(res, {
+      path: q.path, ip: q.ip, userId: q.userId, postId: q.postId,
+      startDate: q.startDate, endDate: q.endDate,
+    });
+  }
 
   @ApiBearerAuth('access-token') @UseGuards(JwtAuthGuard) @RequirePermission('stat.read')
   @AuditLog('访问日志.清空')

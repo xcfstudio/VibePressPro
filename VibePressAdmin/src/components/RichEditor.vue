@@ -113,10 +113,31 @@ async function onFileChange(e: Event) {
 </script>
 
 <style scoped>
-.editor-wrapper { border: 1px solid #dcdfe6; border-radius: 6px; overflow: hidden; }
-.editor-toolbar { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; border-bottom: 1px solid #e5e7eb; background: #f9fafb; }
+.editor-wrapper { border: 1px solid #dcdfe6; border-radius: 6px; }
+.editor-toolbar {
+  position: sticky;
+  top: calc(var(--vp-sticky-top, 20px) + var(--vp-outer-toolbar-h, 0px));
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px;
+  border-bottom: 1px solid #e5e7eb;
+  border-top-left-radius: 6px;
+  border-top-right-radius: 6px;
+  background: #f9fafb;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
 .editor-content { min-height: 380px; }
-.editor-content :deep(.tiptap) { min-height: 380px; padding: 16px 20px; outline: none; line-height: 1.8; }
+.editor-content :deep(.tiptap) {
+  min-height: 380px;
+  max-height: calc(100vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 20px;
+  outline: none;
+  line-height: 1.8;
+}
 .editor-content :deep(.tiptap p.is-editor-empty:first-child::before) { content: attr(data-placeholder); color: #9ca3af; float: left; height: 0; pointer-events: none; }
 .editor-content :deep(.tiptap img) { max-width: 100%; border-radius: 6px; }
 .editor-content :deep(.tiptap pre) { background: #1e293b; color: #e2e8f0; padding: 16px; border-radius: 8px; }

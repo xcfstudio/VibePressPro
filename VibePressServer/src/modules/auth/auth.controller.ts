@@ -32,7 +32,7 @@ export class AuthController {
   @ApiBearerAuth('access-token') @UseGuards(JwtAuthGuard) @RequirePermission('setting.write')
   @AuditLog('安全.生成TOTP密钥')
   @Post('totp/generate-secret') @HttpCode(200)
-  @ApiOperation({ summary: '生成新的 TOTP 密钥（用于烧录 U 盾）' })
+  @ApiOperation({ summary: '生成新的 TOTP 密钥（用于烧录电子令牌）' })
   generateTotpSecret() { return this.auth.generateTotpSecret(); }
 
   @Public()

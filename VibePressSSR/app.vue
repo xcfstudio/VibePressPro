@@ -117,6 +117,9 @@ useHead({ htmlAttrs: { 'data-theme-default': themeDefault } })
 const themeColor = computed(() => (setting.value as any)?.['site.themeColor'])
 useThemeColor(themeColor)
 
+const headExtra = computed(() => String((setting.value as any)?.['site.headExtra'] || ''))
+useHeadExtra(headExtra.value)
+
 const route = useRoute()
 const origin = useSiteOrigin()
 useSeoMeta({

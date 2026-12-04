@@ -187,6 +187,7 @@ function observeReveals() {
 onMounted(() => {
   observeReveals()
   watch(() => posts.value, () => nextTick(observeReveals), { deep: false })
+  api.post('/stat/page/view', { path: route.path }).catch(() => { /* 静默，统计失败不影响页面 */ })
 })
 </script>
 

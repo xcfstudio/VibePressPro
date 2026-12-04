@@ -13,19 +13,27 @@
           </el-select>
         </el-form-item>
         <el-form-item>
-          <el-select v-model="query.sort" placeholder="排序" style="width:140px" @change="onSortChange">
-            <el-option label="最近更新" value="updated" />
-            <el-option label="最近发布" value="published" />
-            <el-option label="阅读最多" value="views" />
+          <el-select v-model="query.sort" placeholder="排序" style="width:140px" @change="onSearch">
+            <el-option label="更新时间" value="updated" />
+            <el-option label="发布时间" value="published" />
+            <el-option label="阅读量" value="views" />
             <el-option label="置顶优先" value="top" />
-            <el-option label="最近创建" value="created" />
+            <el-option label="创建时间" value="created" />
+            <el-option label="ID" value="id" />
+            <el-option label="标题" value="title" />
           </el-select>
+        </el-form-item>
+        <el-form-item>
+          <el-radio-group v-model="query.order" @change="onSearch">
+            <el-radio-button label="desc">降序</el-radio-button>
+            <el-radio-button label="asc">升序</el-radio-button>
+          </el-radio-group>
         </el-form-item>
         <el-form-item><el-button type="primary" @click="onSearch">搜索</el-button></el-form-item>
       </el-form>
-      <el-table :data="list" v-loading="loading" stripe>
-        <el-table-column prop="id" label="ID" width="70" />
-        <el-table-column label="标题" min-width="240">
+      <el-table :data="list" v-loading="loading" stripe :key="`${query.sort}-${query.order}`" :default-sort="{ prop: tableSortProp, order: tableSortOrder }" @sort-change="onTableSortChange">
+        <el-table-column prop="id" label="ID" width="70" sortable="custom" />
+        <el-table-column prop="title" label="标题" min-width="240" sortable="custom">
           <template #default="{ row }">
             <span class="clickable" @click="edit(row)">{{ row.title }}</span>
             <el-tag v-if="row.isTop" size="small" type="danger" style="margin-left:6px">置顶</el-tag>
@@ -41,8 +49,8 @@
         <el-table-column prop="status" label="状态" width="100">
           <template #default="{ row }"><el-tag :type="statusType(row.status)" size="small">{{ statusText(row.status) }}</el-tag></template>
         </el-table-column>
-        <el-table-column prop="views" label="阅读" width="80" />
-        <el-table-column label="发布时间" width="160">
+        <el-table-column prop="views" label="阅读" width="80" sortable="custom" />
+        <el-table-column prop="publishedAt" label="发布时间" width="160" sortable="custom">
           <template #default="{ row }">{{ formatDate(row.publishedAt || row.createdAt) }}</template>
         </el-table-column>
         <el-table-column label="操作" width="220" fixed="right">
@@ -61,7 +69,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
@@ -72,10 +80,23 @@ const list = ref<any[]>([])
 const categories = ref<any[]>([])
 const total = ref(0)
 const loading = ref(false)
-const query = reactive({ page: 1, pageSize: 10, keyword: '', categoryId: null, sort: 'updated' })
+const query = reactive({ page: 1, pageSize: 10, keyword: '', categoryId: null, sort: 'updated', order: 'desc' })
 
-function onSortChange() { query.page = 1; load() }
+const SORT_TO_PROP: Record<string, string> = { updated: 'updatedAt', published: 'publishedAt', created: 'createdAt', views: 'views', id: 'id', title: 'title' }
+const PROP_TO_SORT: Record<string, string> = { updatedAt: 'updated', publishedAt: 'published', createdAt: 'created', views: 'views', id: 'id', title: 'title' }
+const tableSortProp = computed(() => SORT_TO_PROP[query.sort] || '')
+const tableSortOrder = computed(() => (query.order === 'asc' ? 'ascending' : 'descending'))
+
 function onSearch() { query.page = 1; load() }
+function onTableSortChange({ prop, order }: { prop: string; order: string | null }) {
+  if (!prop) return
+  if (order === null) { query.sort = 'updated'; query.order = 'desc' }
+  else {
+    query.sort = PROP_TO_SORT[prop] || 'updated'
+    query.order = order === 'ascending' ? 'asc' : 'desc'
+  }
+  query.page = 1; load()
+}
 
 function statusText(s: string) { return { draft: '草稿', published: '已发布', scheduled: '定时', archived: '归档' }[s] || s }
 function statusType(s: string): any { return { draft: 'info', published: 'success', scheduled: 'warning', archived: 'info' }[s] || 'info' }

@@ -7,8 +7,8 @@
             <div class="page-header">
               <h2>友链管理</h2>
               <div>
-                <el-button type="primary" size="small" @click="openGroup()">新增分组</el-button>
-                <el-button type="success" size="small" @click="openLink()">新增友链</el-button>
+                <el-button type="primary" @click="openGroup()">新增分组</el-button>
+                <el-button type="success" @click="openLink()">新增友链</el-button>
               </div>
             </div>
           </template>
@@ -112,7 +112,7 @@
       </el-col>
       <el-col :span="12">
         <el-card>
-          <template #header><div class="page-header"><h2>独立单页</h2><el-button type="primary" size="small" @click="openPage()">新增</el-button></div></template>
+          <template #header><div class="page-header"><h2>独立单页</h2><el-button type="primary" @click="openPage()">新增</el-button></div></template>
           <el-table :data="pages">
             <el-table-column prop="title" label="标题" />
             <el-table-column prop="slug" label="Slug" />

@@ -36,7 +36,7 @@ export interface TotpOptions {
   algorithm?: 'sha1' | 'sha256' | 'sha512';
 }
 
-const DEFAULTS: Required<TotpOptions> = { digits: 6, step: 60, algorithm: 'sha1' };
+const DEFAULTS: Required<TotpOptions> = { digits: 6, step: 30, algorithm: 'sha1' };
 
 export function hotp(secret: Buffer, counter: number, opts: Required<TotpOptions>): string {
   const counterBuf = Buffer.alloc(8);

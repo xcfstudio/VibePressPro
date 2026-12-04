@@ -8,6 +8,7 @@ import { Notification, Subscriber, SensitiveWord } from '../../entities/notifica
 import { Post } from '../../entities/post.entity';
 import { sanitizeHtmlContent } from '../../common/content.util';
 import { paginate } from '../../common/pagination.dto';
+import { CacheService } from '../../common/redis/cache.service';
 import { SettingService } from '../setting/setting.service';
 import { AiService, ModerateResult } from '../ai/ai.service';
 import { AiAuditService } from '../ai-audit/ai-audit.service';
@@ -31,48 +32,72 @@ export class MiscService {
     private settings: SettingService,
     private ai: AiService,
     private aiAudit: AiAuditService,
+    private cache: CacheService,
   ) {}
 
   // Link
   async listLinks() {
-    const groups = await this.linkGroups.find({ order: { sort: 'ASC', id: 'ASC' } });
-    const allLinks = await this.links.find({ where: { isActive: true }, order: { sort: 'ASC', id: 'ASC' } });
-    const groupMap = new Map<number, Link[]>();
-    const ungrouped: Link[] = [];
-    for (const l of allLinks) {
-      if (l.groupId) {
-        const arr = groupMap.get(l.groupId) || [];
-        arr.push(l);
-        groupMap.set(l.groupId, arr);
-      } else {
-        ungrouped.push(l);
+    return this.cache.getOrSet('link:list', this.cache.ttl.long, async () => {
+      const groups = await this.linkGroups.find({ order: { sort: 'ASC', id: 'ASC' } });
+      const allLinks = await this.links.find({ where: { isActive: true }, order: { sort: 'ASC', id: 'ASC' } });
+      const groupMap = new Map<number, Link[]>();
+      const ungrouped: Link[] = [];
+      for (const l of allLinks) {
+        if (l.groupId) {
+          const arr = groupMap.get(l.groupId) || [];
+          arr.push(l);
+          groupMap.set(l.groupId, arr);
+        } else {
+          ungrouped.push(l);
+        }
       }
-    }
-    return {
-      groups: groups.map(g => ({ id: g.id, name: g.name, sort: g.sort, links: groupMap.get(g.id) || [] })),
-      ungrouped,
-    };
+      return {
+        groups: groups.map(g => ({ id: g.id, name: g.name, sort: g.sort, links: groupMap.get(g.id) || [] })),
+        ungrouped,
+      };
+    });
   }
   async saveLink(dto: Partial<Link>, id?: number) {
-    if (id) { const l = await this.links.findOne({ where: { id } }); if (!l) throw new NotFoundException('友链不存在'); Object.assign(l, dto); return this.links.save(l); }
-    return this.links.save(this.links.create(dto));
+    let saved: Link;
+    if (id) { const l = await this.links.findOne({ where: { id } }); if (!l) throw new NotFoundException('友链不存在'); Object.assign(l, dto); saved = await this.links.save(l); }
+    else saved = await this.links.save(this.links.create(dto));
+    await this.cache.del('link:list');
+    await this.cache.del('link:groups');
+    return saved;
   }
-  async removeLink(id: number) { await this.links.softDelete(id); return { success: true }; }
+  async removeLink(id: number) {
+    await this.links.softDelete(id);
+    await this.cache.del('link:list');
+    await this.cache.del('link:groups');
+    return { success: true };
+  }
 
   // LinkGroup
-  async listGroups() { return this.linkGroups.find({ order: { sort: 'ASC', id: 'ASC' } }); }
+  async listGroups() {
+    return this.cache.getOrSet('link:groups', this.cache.ttl.long, async () => {
+      return this.linkGroups.find({ order: { sort: 'ASC', id: 'ASC' } });
+    });
+  }
   async saveGroup(dto: Partial<LinkGroup>, id?: number) {
-    if (id) { const g = await this.linkGroups.findOne({ where: { id } }); if (!g) throw new NotFoundException('分组不存在'); Object.assign(g, dto); return this.linkGroups.save(g); }
-    return this.linkGroups.save(this.linkGroups.create(dto));
+    let saved: LinkGroup;
+    if (id) { const g = await this.linkGroups.findOne({ where: { id } }); if (!g) throw new NotFoundException('分组不存在'); Object.assign(g, dto); saved = await this.linkGroups.save(g); }
+    else saved = await this.linkGroups.save(this.linkGroups.create(dto));
+    await this.cache.del('link:list');
+    await this.cache.del('link:groups');
+    return saved;
   }
   async removeGroup(id: number) {
     await this.linkGroups.delete(id);
+    await this.cache.del('link:list');
+    await this.cache.del('link:groups');
     return { success: true };
   }
   async sortGroups(orders: Array<{ id: number; sort: number }>) {
     for (const o of orders) {
       await this.linkGroups.update(o.id, { sort: o.sort });
     }
+    await this.cache.del('link:list');
+    await this.cache.del('link:groups');
     return { success: true };
   }
   async sortLinks(orders: Array<{ id: number; sort: number; groupId?: number | null }>) {
@@ -84,23 +109,50 @@ export class MiscService {
         await this.links.query('UPDATE link SET sort = $1, "groupId" = $2 WHERE id = $3', [o.sort, groupId, o.id]);
       }
     }
+    await this.cache.del('link:list');
+    await this.cache.del('link:groups');
     return { success: true };
   }
 
   // Page
-  async listPages() { return this.pages.find({ where: { isPublished: true } }); }
+  async listPages() {
+    return this.cache.getOrSet('page:list', this.cache.ttl.long, () => this.pages.find({ where: { isPublished: true } }));
+  }
   async pageBySlug(slug: string) {
-    const p = await this.pages.findOne({ where: { slug } });
-    if (!p) throw new NotFoundException('页面不存在');
-    return p;
+    return this.cache.getOrSet(`page:detail:${slug}`, this.cache.ttl.long, async () => {
+      const p = await this.pages.findOne({ where: { slug } });
+      if (!p) throw new NotFoundException('页面不存在');
+      return p;
+    });
   }
   async savePage(dto: Partial<Page> & { contentHtml?: string }, id?: number) {
     // 单页为管理员写入的独立 HTML 文档，原样存储；SSR 端以沙箱 iframe 渲染，
     // 由浏览器 sandbox 隔离脚本与样式，故不复用面向用户正文的 XSS 白名单清洗
-    if (id) { const p = await this.pages.findOne({ where: { id } }); if (!p) throw new NotFoundException('页面不存在'); Object.assign(p, dto); return this.pages.save(p); }
-    return this.pages.save(this.pages.create(dto));
+    let saved: Page;
+    let oldSlug: string | undefined;
+    if (id) {
+      const p = await this.pages.findOne({ where: { id } });
+      if (!p) throw new NotFoundException('页面不存在');
+      oldSlug = p.slug;
+      Object.assign(p, dto);
+      saved = await this.pages.save(p);
+    } else {
+      saved = await this.pages.save(this.pages.create(dto));
+    }
+    await this.cache.del('page:list');
+    const slugs = new Set<string>();
+    if (oldSlug) slugs.add(oldSlug);
+    if (saved.slug) slugs.add(saved.slug);
+    await Promise.all([...slugs].map((s) => this.cache.del(`page:detail:${s}`)));
+    return saved;
   }
-  async removePage(id: number) { await this.pages.softDelete(id); return { success: true }; }
+  async removePage(id: number) {
+    const p = await this.pages.findOne({ where: { id } });
+    await this.pages.softDelete(id);
+    await this.cache.del('page:list');
+    if (p?.slug) await this.cache.del(`page:detail:${p.slug}`);
+    return { success: true };
+  }
   async allPages() { return this.pages.find(); }
 
   // Notification
@@ -138,24 +190,26 @@ export class MiscService {
 
   // RSS
   async rssXml() {
-    const posts = await this.posts.find({
-      where: { status: 'published', visibility: 'public' },
-      order: { publishedAt: 'DESC' }, take: 20,
+    return this.cache.getOrSet('feed:rss', this.cache.ttl.long, async () => {
+      const posts = await this.posts.find({
+        where: { status: 'published', visibility: 'public' },
+        order: { publishedAt: 'DESC' }, take: 20,
+      });
+      const siteName = (await this.settings.get('site.name', 'VibePress')) as string;
+      const siteUrl = (await this.settings.get('site.url', 'http://localhost:3000')) as string;
+      const items = posts.map((p) => `
+      <item>
+        <title><![CDATA[${p.title}]]></title>
+        <link>${siteUrl}/post/${p.slug}</link>
+        <guid>${siteUrl}/post/${p.slug}</guid>
+        <pubDate>${(p.publishedAt || p.createdAt).toUTCString()}</pubDate>
+        <description><![CDATA[${p.summary}]]></description>
+      </item>`).join('');
+      return `<?xml version="1.0" encoding="UTF-8"?>
+  <rss version="2.0"><channel>
+    <title>${siteName}</title><link>${siteUrl}</link><description>${siteName} RSS</description>${items}
+  </channel></rss>`;
     });
-    const siteName = (await this.settings.get('site.name', 'VibePress')) as string;
-    const siteUrl = (await this.settings.get('site.url', 'http://localhost:3000')) as string;
-    const items = posts.map((p) => `
-    <item>
-      <title><![CDATA[${p.title}]]></title>
-      <link>${siteUrl}/post/${p.slug}</link>
-      <guid>${siteUrl}/post/${p.slug}</guid>
-      <pubDate>${(p.publishedAt || p.createdAt).toUTCString()}</pubDate>
-      <description><![CDATA[${p.summary}]]></description>
-    </item>`).join('');
-    return `<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0"><channel>
-  <title>${siteName}</title><link>${siteUrl}</link><description>${siteName} RSS</description>${items}
-</channel></rss>`;
   }
 
   // Audit
@@ -204,40 +258,50 @@ export class MiscService {
 
   // Banner
   async listBanners() {
-    return this.banners.find({ where: { isActive: true }, order: { sort: 'ASC', id: 'ASC' } });
+    return this.cache.getOrSet('banner:list', this.cache.ttl.long, async () => {
+      return this.banners.find({ where: { isActive: true }, order: { sort: 'ASC', id: 'ASC' } });
+    });
   }
   async allBanners() {
     return this.banners.find({ order: { sort: 'ASC', id: 'ASC' } });
   }
   async saveBanner(dto: Partial<Banner>, id?: number) {
+    let saved: Banner;
     if (id) {
       const b = await this.banners.findOne({ where: { id } });
       if (!b) throw new NotFoundException('轮播图不存在');
       Object.assign(b, dto);
-      return this.banners.save(b);
+      saved = await this.banners.save(b);
+    } else {
+      saved = await this.banners.save(this.banners.create(dto));
     }
-    return this.banners.save(this.banners.create(dto));
+    await this.cache.del('banner:list');
+    return saved;
   }
   async removeBanner(id: number) {
     await this.banners.delete(id);
+    await this.cache.del('banner:list');
     return { success: true };
   }
   async sortBanners(orders: Array<{ id: number; sort: number }>) {
     for (const o of orders) {
       await this.banners.update(o.id, { sort: o.sort });
     }
+    await this.cache.del('banner:list');
     return { success: true };
   }
 
   // Message (留言板)
   async listMessages(page = 1, pageSize = 10) {
-    const [list, total] = await this.messages.findAndCount({
-      where: { status: 'approved' },
-      order: { createdAt: 'DESC' },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
+    return this.cache.getOrSet(`message:list:${CacheService.hash({ page, pageSize })}`, this.cache.ttl.short, async () => {
+      const [list, total] = await this.messages.findAndCount({
+        where: { status: 'approved' },
+        order: { createdAt: 'DESC' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      });
+      return paginate(list, total, page, pageSize);
     });
-    return paginate(list, total, page, pageSize);
   }
 
   async allMessages(page = 1, pageSize = 20, status?: string) {
@@ -293,6 +357,7 @@ export class MiscService {
       agent,
     });
     const saved = await this.messages.save(msg);
+    await this.cache.delByPrefix('message:list:');
     if (aiModerate && !hasSensitive) {
       void this.moderateMessageAsync(saved);
     }
@@ -310,16 +375,19 @@ export class MiscService {
     m.status = status;
     m.aiStatus = 'skipped';
     await this.messages.save(m);
+    await this.cache.delByPrefix('message:list:');
     return { success: true, status };
   }
 
   async batchReviewMessages(ids: number[], status: 'approved' | 'rejected') {
     await this.messages.update(ids, { status, aiStatus: 'skipped' });
+    await this.cache.delByPrefix('message:list:');
     return { success: true, count: ids.length };
   }
 
   async removeMessage(id: number) {
     await this.messages.softDelete(id);
+    await this.cache.delByPrefix('message:list:');
     return { success: true };
   }
 

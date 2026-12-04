@@ -27,6 +27,15 @@ export class PostController {
   @ApiOperation({ summary: '我的文章（含草稿）' })
   own(@Query() q: QueryPostDto, @CurrentUser() user: User) { return this.posts.findOwn(q, user); }
 
+  @ApiBearerAuth('access-token')
+  @UseGuards(JwtAuthGuard)
+  @RequirePermission('stat.read', 'post.update:any')
+  @Get('titles')
+  @ApiOperation({ summary: '按文章 ID 批量取标题（轻量，日志反查用）' })
+  titles(@Query('ids') ids: string) {
+    return this.posts.getTitlesByIds((ids || '').split(',').map(Number));
+  }
+
   @Public()
   @Get(':id')
   @ApiOperation({ summary: '文章详情（id 或 slug）' })

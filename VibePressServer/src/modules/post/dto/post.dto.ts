@@ -28,8 +28,9 @@ export class UpdatePostDto extends CreatePostDto {}
 export class QueryPostDto extends PaginationDto {
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() categoryId?: number;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() tagId?: number;
-  @ApiPropertyOptional({ enum: ['latest', 'hot', 'top', 'oldest', 'updated', 'published', 'views', 'created'] }) @IsOptional() @IsString() sort?: 'latest' | 'hot' | 'top' | 'oldest' | 'updated' | 'published' | 'views' | 'created';
+  @ApiPropertyOptional({ enum: ['latest', 'hot', 'top', 'oldest', 'updated', 'published', 'views', 'created', 'id', 'title'] }) @IsOptional() @IsString() sort?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() keyword?: string;
+  @ApiPropertyOptional({ enum: ['asc', 'desc'], description: '排序方向，默认 desc（仅 own/list 生效）' }) @IsOptional() @IsString() order?: 'asc' | 'desc';
   @ApiPropertyOptional({ description: '按发布年份筛选' }) @IsOptional() @Type(() => Number) @IsInt() year?: number;
 }
 

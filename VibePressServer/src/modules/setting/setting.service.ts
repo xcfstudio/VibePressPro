@@ -2,11 +2,12 @@ import { Injectable, NotFoundException, OnModuleInit, Logger } from '@nestjs/com
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import { Setting } from '../../entities/setting.entity';
+import { CacheService } from '../../common/redis/cache.service';
 
 const PUBLIC_KEYS = new Set([
   'site.name', 'site.description', 'site.url', 'site.icp', 'site.social',
   'site.authorName', 'site.authorAvatar', 'site.authorBio', 'site.authorSocial',
-  'site.themeDefault', 'site.themeColor', 'site.navMenu',
+  'site.themeDefault', 'site.themeColor', 'site.navMenu', 'site.headExtra',
   'post.pageSize', 'comment.requireLogin', 'user.allowRegister',
   'message.enabled',
   'admin.loginBg',
@@ -16,6 +17,7 @@ const PUBLIC_KEYS = new Set([
 const PUBLIC_DEFAULT_SETTINGS: Array<{ key: string; value: any; group: string }> = [
   { key: 'site.themeColor', value: '#6366f1', group: 'site' },
   { key: 'site.navMenu', value: [], group: 'site' },
+  { key: 'site.headExtra', value: '', group: 'site' },
   { key: 'message.enabled', value: true, group: 'message' },
   { key: 'admin.loginBg', value: '', group: 'admin' },
   { key: 'banner.interval', value: 5000, group: 'banner' },
@@ -48,7 +50,10 @@ const PRIVATE_DEFAULT_SETTINGS: Array<{ key: string; value: any; group: string }
 @Injectable()
 export class SettingService implements OnModuleInit {
   private logger = new Logger('SettingService');
-  constructor(@InjectRepository(Setting) private repo: Repository<Setting>) {}
+  constructor(
+    @InjectRepository(Setting) private repo: Repository<Setting>,
+    private cache: CacheService,
+  ) {}
 
   async onModuleInit() {
     for (const def of PUBLIC_DEFAULT_SETTINGS) {
@@ -69,10 +74,12 @@ export class SettingService implements OnModuleInit {
   }
 
   async getPublic(): Promise<Record<string, any>> {
-    const list = await this.repo.find({ where: [{ isPublic: true }, { key: In([...PUBLIC_KEYS]) }] });
-    const obj: Record<string, any> = {};
-    for (const s of list) obj[s.key] = s.value;
-    return obj;
+    return this.cache.getOrSet('setting:public', this.cache.ttl.long, async () => {
+      const list = await this.repo.find({ where: [{ isPublic: true }, { key: In([...PUBLIC_KEYS]) }] });
+      const obj: Record<string, any> = {};
+      for (const s of list) obj[s.key] = s.value;
+      return obj;
+    });
   }
 
   async getAll() { return this.repo.find({ order: { key: 'ASC' } }); }
@@ -90,6 +97,8 @@ export class SettingService implements OnModuleInit {
       toSave.push(s);
     }
     await this.repo.save(toSave);
+    await this.cache.del('setting:public');
+    if (keys.includes('site.name') || keys.includes('site.url')) await this.cache.del('feed:rss');
     return { success: true, count: items.length };
   }
 

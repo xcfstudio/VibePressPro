@@ -32,6 +32,7 @@ export const postApi = {
   list: (params: any) => request.get('/post', { params }),
   own: (params: any) => request.get('/post/own/list', { params }),
   get: (id: number | string) => request.get(`/post/${id}`),
+  titles: (ids: number[]) => request.get('/post/titles', { params: { ids: ids.join(',') } }),
   create: (data: any) => request.post('/post', data),
   update: (id: number, data: any) => request.put(`/post/${id}`, data),
   remove: (id: number) => request.delete(`/post/${id}`),
@@ -89,9 +90,10 @@ export const settingApi = {
 // 统计
 export const statApi = {
   site: () => request.get('/stat/site'),
+  trend: (days: number) => request.get('/stat/site/trend', { params: { days } }),
   logs: (params: any) => request.get('/stat/log', { params }),
   clearLogs: () => request.delete('/stat/log'),
-  exportLogs: () => request.get('/stat/log/export', { responseType: 'blob', timeout: 120000 }),
+  exportLogs: (params?: any) => request.get('/stat/log/export', { params, responseType: 'blob', timeout: 120000 }),
 }
 
 // 友链/单页/通知/运维
@@ -138,8 +140,19 @@ export const featuredApi = {
 export const messageApi = {
   list: (params: any) => request.get('/message/admin/list', { params }),
   review: (id: number, status: string) => request.patch(`/message/${id}/review`, { status }),
-  batchReview: (ids: number[], status: string) => request.patch('/message/batch/review', { ids, status }),
+  batchReview: (ids: number[], status: string) => request.patch(`/message/batch/review`, { ids, status }),
   remove: (id: number) => request.delete(`/message/${id}`),
   aiLogs: (params: any) => request.get('/message/ai-logs', { params }),
   clearLogs: () => request.delete('/message/ai-logs'),
+}
+
+// 缓存管理
+export const cacheApi = {
+  status: () => request.get('/cache/status'),
+  overview: () => request.get('/cache/overview'),
+  keys: (params: { filter?: string; cursor?: string; count?: number }) => request.get('/cache/keys', { params }),
+  preview: (key: string) => request.get('/cache/keys/preview', { params: { key } }),
+  remove: (key: string) => request.delete(`/cache/keys/${encodeURIComponent(key)}`),
+  removeNamespace: (ns: string) => request.delete(`/cache/namespace/${encodeURIComponent(ns)}`),
+  flush: () => request.delete('/cache/flush', { data: { confirm: true } }),
 }

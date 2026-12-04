@@ -37,6 +37,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'featured', name: 'Featured', component: () => import('@/views/featured/index.vue'), meta: { title: '精选推荐', icon: 'Star', permission: 'featured.write', group: 'operation' } },
       { path: 'message', name: 'Message', component: () => import('@/views/message/index.vue'), meta: { title: '留言管理', icon: 'ChatLineRound', permission: 'message.review', group: 'interaction' } },
       { path: 'audit', name: 'Audit', component: () => import('@/views/audit/index.vue'), meta: { title: '运维与审计', icon: 'Tools', permission: 'admin.tools', group: 'system' } },
+      { path: 'cache', name: 'Cache', component: () => import('@/views/cache/index.vue'), meta: { title: '缓存管理', icon: 'Coin', permission: 'cache.manage', group: 'system' } },
     ],
   },
   { path: '/:pathMatch(.*)*', redirect: '/' },

@@ -8,6 +8,7 @@ import { Permission } from '../../entities/permission.entity';
 import { RefreshToken } from '../../entities/refresh-token.entity';
 import { RegisterDto } from '../auth/dto/auth.dto';
 import { paginate } from '../../common/pagination.dto';
+import { CacheService } from '../../common/redis/cache.service';
 
 @Injectable()
 export class UserService {
@@ -16,7 +17,20 @@ export class UserService {
     @InjectRepository(Role) private roles: Repository<Role>,
     @InjectRepository(Permission) private permissions: Repository<Permission>,
     @InjectRepository(RefreshToken) private tokens: Repository<RefreshToken>,
+    private cache: CacheService,
   ) {}
+
+  /** 失效单个用户的鉴权缓存与公开资料缓存 */
+  private async invalidateUser(id: number) {
+    await Promise.all([
+      this.cache.del(`user:${id}`),
+      this.cache.del(`user:public:${id}`),
+    ]);
+  }
+  /** 角色/权限变更会影响所有持有该角色的用户，清空全部用户缓存 */
+  private async invalidateAllUsers() {
+    await this.cache.delByPrefix('user:');
+  }
 
   async register(dto: RegisterDto, allowRegister: boolean) {
     if (!allowRegister) throw new BadRequestException('站点已关闭注册');
@@ -34,24 +48,49 @@ export class UserService {
     return { id: user.id, username: user.username };
   }
 
-  async list(page = 1, pageSize = 20) {
-    const [list, total] = await this.users.findAndCount({
-      relations: ['roles'], order: { createdAt: 'DESC' },
-      skip: (page - 1) * pageSize, take: pageSize,
-    });
+  async list(page = 1, pageSize = 20, keyword?: string, sort?: string, order?: string) {
+    const qb = this.users.createQueryBuilder('u')
+      .leftJoinAndSelect('u.roles', 'role')
+      .where('u.deletedAt IS NULL');
+    if (keyword && keyword.trim()) {
+      const kw = `%${keyword.trim()}%`;
+      qb.andWhere('(u.username ILIKE :kw OR u.nickname ILIKE :kw OR u.email ILIKE :kw)', { kw });
+    }
+    const sortField = this.resolveSortField(sort);
+    const direction: 'ASC' | 'DESC' = order && order.toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
+    qb.orderBy(`u.${sortField}`, direction);
+    qb.skip((page - 1) * pageSize).take(pageSize);
+    const [list, total] = await qb.getManyAndCount();
     return paginate(list.map((u) => ({
       id: u.id, username: u.username, email: u.email, nickname: u.nickname,
-      status: u.status, roles: u.roles.map((r) => r.code), createdAt: u.createdAt,
+      status: u.status, roles: u.roles.map((r) => r.code),
+      createdAt: u.createdAt, updatedAt: u.updatedAt,
     })), total, page, pageSize);
   }
 
-  async findOne(id: number) {
-    const u = await this.users.findOne({ where: { id }, relations: ['roles'] });
-    if (!u) throw new NotFoundException('用户不存在');
-    return {
-      id: u.id, username: u.username, nickname: u.nickname, bio: u.bio,
-      avatar: u.avatar, roles: u.roles.map((r) => r.code), status: u.status,
+  private resolveSortField(sort?: string): string {
+    const map: Record<string, string> = {
+      id: 'id',
+      username: 'username',
+      nickname: 'nickname',
+      email: 'email',
+      created: 'createdAt',
+      createdAt: 'createdAt',
+      updated: 'updatedAt',
+      updatedAt: 'updatedAt',
     };
+    return map[sort || ''] || 'createdAt';
+  }
+
+  async findOne(id: number) {
+    return this.cache.getOrSet(`user:public:${id}`, this.cache.ttl.medium, async () => {
+      const u = await this.users.findOne({ where: { id }, relations: ['roles'] });
+      if (!u) throw new NotFoundException('用户不存在');
+      return {
+        id: u.id, username: u.username, nickname: u.nickname, bio: u.bio,
+        avatar: u.avatar, roles: u.roles.map((r) => r.code), status: u.status,
+      };
+    });
   }
 
   async updateSelf(id: number, dto: Partial<User>) {
@@ -61,6 +100,7 @@ export class UserService {
     if (dto.bio !== undefined) u.bio = dto.bio;
     if (dto.avatarAssetId !== undefined) u.avatarAssetId = dto.avatarAssetId;
     await this.users.save(u);
+    await this.invalidateUser(id);
     return this.findOne(id);
   }
 
@@ -110,6 +150,7 @@ export class UserService {
     if (dto.status) u.status = dto.status as any;
     if (dto.nickname) u.nickname = dto.nickname;
     await this.users.save(u);
+    await this.invalidateUser(id);
     return this.findOne(id);
   }
 
@@ -119,6 +160,7 @@ export class UserService {
     if (!newPassword || newPassword.length < 6) throw new BadRequestException('新密码长度不能少于 6 位');
     u.passwordHash = await bcrypt.hash(newPassword, 10);
     await this.users.save(u);
+    await this.invalidateUser(id);
     await this.tokens.createQueryBuilder()
       .update(RefreshToken).set({ revokedAt: new Date() })
       .where('userId = :userId AND revokedAt IS NULL', { userId: id }).execute();
@@ -127,6 +169,7 @@ export class UserService {
 
   async remove(id: number) {
     await this.users.softDelete(id);
+    await this.invalidateUser(id);
     return { success: true };
   }
 
@@ -151,11 +194,14 @@ export class UserService {
         ? await this.permissions.find({ where: { code: In(dto.permissions) } })
         : [];
     }
-    return this.roles.save(role);
+    const saved = await this.roles.save(role);
+    await this.invalidateAllUsers();
+    return saved;
   }
 
   async removeRole(id: number) {
     await this.roles.delete(id);
+    await this.invalidateAllUsers();
     return { success: true };
   }
 }

@@ -1,16 +1,41 @@
 <template>
   <div class="page-container">
     <el-card>
-      <template #header><div class="page-header"><h2>用户管理</h2><el-button type="primary" size="small" @click="openCreate">创建用户</el-button></div></template>
-      <el-table :data="list" v-loading="loading" stripe>
-        <el-table-column prop="id" label="ID" width="70" />
-        <el-table-column prop="username" label="用户名" />
-        <el-table-column prop="nickname" label="昵称" />
-        <el-table-column prop="email" label="邮箱" />
+      <template #header><div class="page-header"><h2>用户管理</h2><el-button type="primary" @click="openCreate">创建用户</el-button></div></template>
+      <el-form :inline="true" :model="query">
+        <el-form-item>
+          <el-input v-model="query.keyword" placeholder="用户名 / 昵称 / 邮箱" clearable style="width:220px" @keyup.enter="onSearch" @clear="onSearch" />
+        </el-form-item>
+        <el-form-item>
+          <el-select v-model="query.sort" style="width:140px" @change="onSearch">
+            <el-option label="创建时间" value="created" />
+            <el-option label="更新时间" value="updated" />
+            <el-option label="ID" value="id" />
+            <el-option label="用户名" value="username" />
+            <el-option label="昵称" value="nickname" />
+            <el-option label="邮箱" value="email" />
+          </el-select>
+        </el-form-item>
+        <el-form-item>
+          <el-radio-group v-model="query.order" @change="onSearch">
+            <el-radio-button label="desc">降序</el-radio-button>
+            <el-radio-button label="asc">升序</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item><el-button type="primary" @click="onSearch">搜索</el-button></el-form-item>
+      </el-form>
+      <el-table :data="list" v-loading="loading" stripe :key="`${query.sort}-${query.order}`" :default-sort="{ prop: tableSortProp, order: tableSortOrder }" @sort-change="onTableSortChange">
+        <el-table-column prop="id" label="ID" width="70" sortable="custom" />
+        <el-table-column prop="username" label="用户名" sortable="custom" />
+        <el-table-column prop="nickname" label="昵称" sortable="custom" />
+        <el-table-column prop="email" label="邮箱" sortable="custom" />
         <el-table-column label="角色" width="160">
           <template #default="{ row }"><el-tag v-for="r in row.roles" :key="r" size="small" style="margin:2px">{{ r }}</el-tag></template>
         </el-table-column>
         <el-table-column label="状态" width="100"><template #default="{ row }"><el-tag :type="row.status==='active'?'success':'danger'" size="small">{{ row.status==='active'?'正常':'禁用' }}</el-tag></template></el-table-column>
+        <el-table-column prop="createdAt" label="创建时间" width="160" sortable="custom">
+          <template #default="{ row }">{{ formatTime(row.createdAt) }}</template>
+        </el-table-column>
         <el-table-column label="操作" width="200">
           <template #default="{ row }">
             <el-button link type="primary" @click="edit(row)">编辑</el-button>
@@ -18,11 +43,11 @@
           </template>
         </el-table-column>
       </el-table>
-      <div class="pagination-wrap"><el-pagination background layout="total, prev, pager, next" :total="total" :page-size="pageSize" v-model:current-page="page" @change="load" /></div>
+      <div class="pagination-wrap"><el-pagination background layout="total, prev, pager, next" :total="total" :page-size="query.pageSize" v-model:current-page="query.page" @change="load" /></div>
     </el-card>
 
     <el-card style="margin-top:16px">
-      <template #header><div class="page-header"><h2>角色管理</h2><el-button type="primary" size="small" @click="roleDialog=true; editRole=null">新增角色</el-button></div></template>
+      <template #header><div class="page-header"><h2>角色管理</h2><el-button type="primary" @click="roleDialog=true; editRole=null">新增角色</el-button></div></template>
       <el-table :data="roles">
         <el-table-column prop="code" label="标识" />
         <el-table-column prop="name" label="名称" />
@@ -69,21 +94,40 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { userApi } from '@/api'
 
-const list = ref<any[]>([]), total = ref(0), page = ref(1), loading = ref(false)
-const pageSize = 20
+const list = ref<any[]>([]), total = ref(0), loading = ref(false)
+const query = reactive({ page: 1, pageSize: 20, keyword: '', sort: 'created', order: 'desc' })
+const tableSortProp = computed(() => ({ created: 'createdAt', updated: 'updatedAt' } as Record<string, string>)[query.sort] || query.sort)
+const tableSortOrder = computed(() => (query.order === 'asc' ? 'ascending' : 'descending'))
 const roles = ref<any[]>([]), permissions = ref<any[]>([])
 const dialog = ref(false), isCreate = ref(false), editForm = reactive<any>({ username:'', password:'', nickname:'', email:'', roleCodes:[], status:'active' }), currentId = ref(0), currentUsername = ref(''), resetPwd = ref('')
 const roleDialog = ref(false), editRole = ref<any>(null), roleForm = reactive<any>({ code:'', name:'', description:'', permissions:[] })
 
 async function load() {
   loading.value = true
-  try { const d: any = await userApi.list({ page: page.value, pageSize }); list.value = d.list; total.value = d.total }
-  finally { loading.value = false }
+  try {
+    const d: any = await userApi.list({
+      page: query.page, pageSize: query.pageSize,
+      keyword: query.keyword.trim() || undefined,
+      sort: query.sort, order: query.order,
+    })
+    list.value = d.list; total.value = d.total
+  } finally { loading.value = false }
 }
+function onSearch() { query.page = 1; load() }
+function onTableSortChange({ prop, order }: { prop: string; order: string | null }) {
+  if (!prop) return
+  if (order === null) { query.sort = 'created'; query.order = 'desc' }
+  else {
+    query.sort = prop === 'createdAt' ? 'created' : prop
+    query.order = order === 'ascending' ? 'asc' : 'desc'
+  }
+  query.page = 1; load()
+}
+function formatTime(v: string) { return v ? new Date(v).toLocaleString('zh-CN') : '-' }
 async function loadMeta() {
   roles.value = await userApi.roles() as any
   permissions.value = await userApi.permissions() as any
